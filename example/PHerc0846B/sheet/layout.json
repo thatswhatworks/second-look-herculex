@@ -1,0 +1,334 @@
+{
+ "pieces": [
+  {
+   "piece": 62,
+   "x_mm": 0.0,
+   "y_mm": 34.726,
+   "width_mm": 2.6214,
+   "height_mm": 3.595,
+   "area": 4.617,
+   "um": 0.009362,
+   "stride": 8.0,
+   "shape": [
+    48,
+    35
+   ],
+   "flip_cols": false,
+   "flip_rows": true,
+   "group": 1,
+   "moved_from_joint_mm": 0,
+   "turn_shift": 6,
+   "joint_group": 62,
+   "unit": "band-0010-0020",
+   "turn": 1,
+   "overlap": [
+    0,
+    0,
+    0,
+    0
+   ],
+   "level": 0,
+   "source": 62
+  },
+  {
+   "piece": 4255,
+   "x_mm": 4268.1409,
+   "y_mm": 24.4925,
+   "width_mm": 7.939,
+   "height_mm": 4.344,
+   "area": 12.7,
+   "um": 0.009362,
+   "stride": 8.0,
+   "shape": [
+    58,
+    106
+   ],
+   "flip_cols": false,
+   "flip_rows": true,
+   "group": 1,
+   "moved_from_joint_mm": 0,
+   "turn_shift": 0,
+   "joint_group": 4255,
+   "unit": "band-0010-0020",
+   "turn": 1,
+   "overlap": [
+    0,
+    0,
+    0,
+    0
+   ],
+   "level": 0,
+   "source": 4255
+  },
+  {
+   "piece": 4269,
+   "x_mm": 4261.0415,
+   "y_mm": 7.0175,
+   "width_mm": 7.7892,
+   "height_mm": 5.6172,
+   "area": 21.978,
+   "um": 0.009362,
+   "stride": 8.0,
+   "shape": [
+    75,
+    104
+   ],
+   "flip_cols": false,
+   "flip_rows": true,
+   "group": 1,
+   "moved_from_joint_mm": 0,
+   "turn_shift": 0,
+   "joint_group": 4269,
+   "unit": "band-0020-0030",
+   "turn": 1,
+   "overlap": [
+    0,
+    0,
+    0,
+    0
+   ],
+   "level": 0,
+   "source": 4269
+  },
+  {
+   "piece": 4379,
+   "x_mm": 4373.455,
+   "y_mm": 31.0219,
+   "width_mm": 16.7767,
+   "height_mm": 9.8863,
+   "area": 89.408,
+   "um": 0.009362,
+   "stride": 8.0,
+   "shape": [
+    132,
+    224
+   ],
+   "flip_cols": false,
+   "flip_rows": true,
+   "group": 1,
+   "moved_from_joint_mm": 0,
+   "turn_shift": 0,
+   "joint_group": 4352,
+   "unit": "band-0010-0020",
+   "turn": 1,
+   "overlap": [
+    0,
+    0,
+    0,
+    0
+   ],
+   "level": 0,
+   "source": 4379
+  },
+  {
+   "piece": 4382,
+   "x_mm": 4373.8124,
+   "y_mm": 5.8833,
+   "width_mm": 29.1345,
+   "height_mm": 6.8155,
+   "area": 120.159,
+   "um": 0.009362,
+   "stride": 8.0,
+   "shape": [
+    91,
+    389
+   ],
+   "flip_cols": false,
+   "flip_rows": true,
+   "group": 1,
+   "moved_from_joint_mm": 0,
+   "turn_shift": 0,
+   "joint_group": 4381,
+   "unit": "band-0020-0030",
+   "turn": 1,
+   "overlap": [
+    0,
+    0,
+    0,
+    0
+   ],
+   "level": 0,
+   "source": 4382
+  },
+  {
+   "piece": 4383,
+   "x_mm": 4373.0398,
+   "y_mm": 0.1181,
+   "width_mm": 40.5187,
+   "height_mm": 40.9681,
+   "area": 1052.651,
+   "um": 0.009362,
+   "stride": 8.0,
+   "shape": [
+    547,
+    541
+   ],
+   "flip_cols": false,
+   "flip_rows": true,
+   "group": 1,
+   "moved_from_joint_mm": 0,
+   "turn_shift": 0,
+   "joint_group": 4352,
+   "unit": "band-0020-0030",
+   "turn": 1,
+   "overlap": [
+    0,
+    0,
+    0,
+    0
+   ],
+   "level": 0,
+   "source": 4383
+  },
+  {
+   "piece": 4391,
+   "x_mm": 4412.02,
+   "y_mm": 19.1151,
+   "width_mm": 6.2164,
+   "height_mm": 4.2691,
+   "area": 14.254,
+   "um": 0.009362,
+   "stride": 8.0,
+   "shape": [
+    57,
+    83
+   ],
+   "flip_cols": false,
+   "flip_rows": true,
+   "group": 1,
+   "moved_from_joint_mm": 0,
+   "turn_shift": 0,
+   "joint_group": 4391,
+   "unit": "band-0020-0030",
+   "turn": 1,
+   "overlap": [
+    0,
+    0,
+    0,
+    0
+   ],
+   "level": 0,
+   "source": 4391
+  },
+  {
+   "piece": 4504,
+   "x_mm": 4511.7965,
+   "y_mm": -0.0,
+   "width_mm": 41.6422,
+   "height_mm": 41.1928,
+   "area": 1315.861,
+   "um": 0.009362,
+   "stride": 8.0,
+   "shape": [
+    550,
+    556
+   ],
+   "flip_cols": false,
+   "flip_rows": true,
+   "group": 1,
+   "moved_from_joint_mm": 0,
+   "turn_shift": 0,
+   "joint_group": 4464,
+   "unit": "band-0020-0030",
+   "turn": 1,
+   "overlap": [
+    0,
+    0,
+    0,
+    0
+   ],
+   "level": 0,
+   "source": 4504
+  },
+  {
+   "piece": 4600,
+   "x_mm": 4647.8234,
+   "y_mm": 0.0304,
+   "width_mm": 41.4175,
+   "height_mm": 23.5922,
+   "area": 776.404,
+   "um": 0.009362,
+   "stride": 8.0,
+   "shape": [
+    315,
+    553
+   ],
+   "flip_cols": false,
+   "flip_rows": true,
+   "group": 1,
+   "moved_from_joint_mm": 0,
+   "turn_shift": 0,
+   "joint_group": 4600,
+   "unit": "band-0020-0030",
+   "turn": 1,
+   "overlap": [
+    0,
+    0,
+    0,
+    0
+   ],
+   "level": 0,
+   "source": 4600
+  },
+  {
+   "piece": 4603,
+   "x_mm": 4647.973,
+   "y_mm": 20.1572,
+   "width_mm": 34.6768,
+   "height_mm": 20.9709,
+   "area": 519.112,
+   "um": 0.009362,
+   "stride": 8.0,
+   "shape": [
+    280,
+    463
+   ],
+   "flip_cols": false,
+   "flip_rows": true,
+   "group": 1,
+   "moved_from_joint_mm": 0,
+   "turn_shift": 0,
+   "joint_group": 4600,
+   "unit": "band-0010-0020",
+   "turn": 1,
+   "overlap": [
+    0,
+    0,
+    0,
+    0
+   ],
+   "level": 0,
+   "source": 4603
+  },
+  {
+   "piece": 4613,
+   "x_mm": 4704.2925,
+   "y_mm": 3.7038,
+   "width_mm": 3.2205,
+   "height_mm": 1.9473,
+   "area": 3.607,
+   "um": 0.009362,
+   "stride": 8.0,
+   "shape": [
+    26,
+    43
+   ],
+   "flip_cols": false,
+   "flip_rows": true,
+   "group": 1,
+   "moved_from_joint_mm": 0,
+   "turn_shift": 0,
+   "joint_group": 4613,
+   "unit": "band-0020-0030",
+   "turn": 1,
+   "overlap": [
+    0,
+    0,
+    0,
+    0
+   ],
+   "level": 0,
+   "source": 4613
+  }
+ ]
+}

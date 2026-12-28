@@ -1,0 +1,51 @@
+name: Short report
+description: Say what happened on your scan. A bad result is as useful as a good one.
+title: "Report: "
+body:
+  - type: markdown
+    attributes:
+      value: "**Please do not post pictures, positions or words from unread text.**"
+  - type: input
+    id: mode
+    attributes:
+      label: Mode and ink reader
+      placeholder: "herculex with Reader v3, or surface with the reader you used"
+    validations:
+      required: true
+  - type: input
+    id: summary
+    attributes:
+      label: The one-line summary
+      description: Paste the first line the run printed. It holds counts, not positions.
+  - type: dropdown
+    id: worth
+    attributes:
+      label: Was any place worth a closer look?
+      options:
+        - "yes"
+        - "no"
+        - "unsure"
+    validations:
+      required: true
+  - type: input
+    id: time
+    attributes:
+      label: How long did it take?
+  - type: textarea
+    id: wrong
+    attributes:
+      label: Was any place obviously wrong, and why? (optional)
+      description: Describe it in general words. No pictures, positions or letters.
+  - type: dropdown
+    id: view
+    attributes:
+      label: Where would you rather see places? (optional)
+      options:
+        - In the HerculeX viewer
+        - In a spreadsheet file
+        - Either
+  - type: textarea
+    id: error
+    attributes:
+      label: Any error message
+      render: text

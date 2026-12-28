@@ -1,0 +1,58 @@
+{
+ "what": "Reported comparison on 11 pieces of PHerc. 846B, volume 20250804142305 (scan 20250719185515). The letter-group areas are not included, so this file cannot be recomputed from this folder alone.",
+ "herculex_own_list_places": 0,
+ "denominator": "The area inside five published letter-group boxes, counted where a box was mapped onto piece 4383 or 4504. A group is counted on a piece only if at least a quarter of its located points fell there. The boxes enclose letters and the bare papyrus between strokes, so this is not an ink measurement.",
+ "denominator_pixels": 3711424,
+ "denominator_cm2": 3.25,
+ "located_points": {
+  "counted": 9254,
+  "all": 10396,
+  "note": "The other 11 percent fell on smaller pieces, or on one of these two pieces below the quarter threshold. They are not in the denominator."
+ },
+ "covered_by_first_two_places": 0.741,
+ "by_piece": {
+  "4383": {
+   "mapped_pixels": {
+    "2": 519471,
+    "3": 531863,
+    "4": 694529,
+    "5": 336588
+   },
+   "covered_share": {
+    "2": 0.0,
+    "3": 0.934,
+    "4": 0.762,
+    "5": 0.708
+   }
+  },
+  "4504": {
+   "mapped_pixels": {
+    "1": 1311766,
+    "2": 317207
+   },
+   "covered_share": {
+    "1": 0.905,
+    "2": 0.939
+   }
+  }
+ },
+ "any_allowed_place_on_the_same_piece": {
+  "4383": {
+   "places_including_second_look": 24,
+   "second_look": 0.607,
+   "average": 0.388,
+   "best": 0.768,
+   "share_doing_at_least_as_well": 0.375,
+   "share_touching_any_marked_area": 1.0
+  },
+  "4504": {
+   "places_including_second_look": 25,
+   "second_look": 0.911,
+   "average": 0.317,
+   "best": 0.911,
+   "share_doing_at_least_as_well": 0.04,
+   "share_touching_any_marked_area": 0.6
+  }
+ },
+ "places_3_and_4": "Pieces 4600 and 4603. No letter-group area was drawn there, so they were not scored."
+}
