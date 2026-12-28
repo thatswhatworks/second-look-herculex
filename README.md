@@ -1,3 +1,5 @@
+![Second Look for HerculeX. An X-ray owl with papyrus scrolls for eyes, one framed by an orange square and shown in color, beside Mount Vesuvius](.github/banner.png)
+
 # Second Look for HerculeX
 
 **Scan once. Look twice.**
