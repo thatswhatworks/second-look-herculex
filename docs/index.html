@@ -15,9 +15,11 @@
   h2 { margin-top: 2.5rem; }
   .piece { position: relative; line-height: 0; border-radius: 4px; overflow: hidden; background: #000; }
   .piece img { width: 100%; height: auto; }
-  #ink { cursor: crosshair; touch-action: manipulation; }
+  #ink[tabindex] { cursor: crosshair; touch-action: manipulation; }
+  #ink:focus-visible { outline: 3px solid var(--mine); outline-offset: 2px; }
   .box { position: absolute; width: 47.57%; height: 48.09%; box-sizing: border-box; border: 3px solid var(--mine); pointer-events: none; }
-  .tool { border-color: var(--tool); left: 23.61%; top: 0; }
+  .tool { border-color: var(--tool); border-style: dashed; left: 23.61%; top: 0; }
+  #after > p > .key { border-style: dashed; }
   .row { display: flex; flex-wrap: wrap; gap: .75rem; margin: 1rem 0; }
   button { font: inherit; padding: .6rem 1rem; min-height: 2.75rem; border-radius: 6px; border: 1px solid currentColor; background: transparent; color: inherit; cursor: pointer; }
   button:focus-visible, a:focus-visible { outline: 3px solid var(--mine); outline-offset: 2px; }
@@ -29,10 +31,11 @@
 <body>
 <main>
 <h1>Where would you look?</h1>
-<p>This is piece 4504 of PHerc. 846B, a Herculaneum scroll that was traced and flattened by computer from an X-ray scan. White marks are where an ink model thinks it sees ink. Some are ink. Some are not.</p>
-<p>HerculeX's own list offered <strong>no place to look</strong> on this piece. Its two small sample squares were quiet.</p>
-<p id="ask"><strong>Pick the 20 mm square you would open first.</strong> Click or tap the picture.</p>
-<div class="piece" id="ink">
+<p>This is piece 4504 of PHerc. 846B, a Herculaneum scroll that was traced and flattened by computer from an X-ray scan. White marks show where the model predicts ink. Some may be false alarms.</p>
+<p>HerculeX's own list offered <strong>no place to look</strong> on this piece. Across the two small squares HerculeX checked, the model flagged an average of only 2.5% of the area as likely ink. HerculeX requires at least 10%.</p>
+<p id="ask"><strong>Pick the 20 mm square you would open first.</strong> Click or tap the picture. On a keyboard, focus the picture, press Enter to start in the centre and use the arrow keys to move.</p>
+<p id="locked" hidden>Choose “Start again” below the picture to make another pick.</p>
+<div class="piece" id="ink" role="button" tabindex="0" aria-label="Choose a square on the ink map of piece 4504" aria-describedby="ask">
   <img src="846B-piece-4504-ink.jpg" width="1000" height="989" alt="Ink map of piece 4504. Bright marks are scattered across the whole piece, densest in the upper half.">
   <div class="box" id="mine" hidden></div>
   <div class="box tool" id="tool" hidden></div>
@@ -41,12 +44,12 @@
 <div id="after" hidden>
   <p><span id="mykey"><span class="key" style="border-color:var(--mine)"></span>Your square. </span><span class="key" style="border-color:var(--tool)"></span>Second Look's square.</p>
   <h2 tabindex="-1" id="res">What happened there</h2>
-  <p>Letters had already been published on this scroll. Second Look's square held 91% of the marked letter area on this piece, the most of 25 squares it could have chosen. An average square held 32%.</p>
-  <p><strong>Why that is not proof.</strong> This is the better of the two pieces that could be scored. On the other, piece 4383, the square held 61% and an average square 39%. Both were chosen because they are near known writing. The letter areas were drawn on a picture made with the same ink model. On a different scroll, PHerc. 306B, the first suggestion missed. No new letters are claimed.</p>
-  <p>This page cannot score your square. The published letter marks have no stated reuse terms, so they are not included here. Nothing you click is saved or sent.</p>
+  <p>Letters had already been published on this scroll. Second Look's square covered 91% of the area inside the boxes marking groups of letters on this piece. The boxes include bare papyrus between letters. You can pick anywhere, but Second Look compared 25 positions on a grid. Its pick covered the most. The average of the 25 was 32%.</p>
+  <p><strong>Why that is not proof.</strong> This is the better of the two pieces that could be scored. On the other, piece 4383, the square covered 61% and the average was 39%. Both were chosen because they are near known writing. The letter areas were drawn on a picture made with the same ink model. On a different scroll, PHerc. 306B, the first suggestion covered 23% of the published letter box, below the 28% average. No new letters are claimed.</p>
+  <p>This page cannot score your square. The published letter marks have no stated reuse terms, so they are not included here. The demo does not save or send your choice.</p>
   <h2>The same square on the papyrus</h2>
   <div class="piece">
-    <img src="846B-piece-4504-papyrus.jpg" width="1000" height="989" loading="lazy" alt="The papyrus surface of piece 4504, a woven grey sheet with a hole inside the suggested square. No writing is visible to the eye.">
+    <img src="846B-piece-4504-papyrus.jpg" width="1000" height="989" loading="lazy" alt="Grey papyrus surface of piece 4504. A dark gap lies inside the suggested square, near its lower right. No letters are clearly visible in this view.">
     <div class="box tool"></div>
   </div>
   <h2>Have a finished run of your own?</h2>
@@ -70,13 +73,30 @@
     mine.style.top = at((e.clientY - r.top) / r.height, H) + '%';
     mine.hidden = false; picked = true;
   });
+  ink.addEventListener('keydown', e => {
+    if (!$('tool').hidden || e.altKey || e.ctrlKey || e.metaKey) return;
+    const dx = (e.key === 'ArrowRight') - (e.key === 'ArrowLeft'), dy = (e.key === 'ArrowDown') - (e.key === 'ArrowUp');
+    if (!dx && !dy && e.key !== 'Enter' && e.key !== ' ') return;
+    e.preventDefault();
+    const move = (now, size, by) => Math.min(100 - size, Math.max(0, (picked ? parseFloat(now) : (100 - size) / 2) + by * 2)) + '%';
+    mine.style.left = move(mine.style.left, W, dx);
+    mine.style.top = move(mine.style.top, H, dy);
+    mine.hidden = false; picked = true;
+  });
   $('show').addEventListener('click', () => {
+    $('ask').hidden = true; $('locked').hidden = false;
+    for (const a of ['tabindex', 'role', 'aria-label', 'aria-describedby']) ink.removeAttribute(a);
     $('tool').hidden = $('after').hidden = $('again').hidden = false;
     $('show').hidden = true; $('mykey').hidden = !picked; $('res').focus({ preventScroll: true });
   });
   $('again').addEventListener('click', () => {
+    $('ask').hidden = false; $('locked').hidden = true;
+    ink.tabIndex = 0;
+    ink.setAttribute('role', 'button');
+    ink.setAttribute('aria-label', 'Choose a square on the ink map of piece 4504');
+    ink.setAttribute('aria-describedby', 'ask');
     $('tool').hidden = $('after').hidden = $('again').hidden = mine.hidden = true;
-    $('show').hidden = picked = false; $('show').focus({ preventScroll: true });
+    $('show').hidden = picked = false; ink.focus();
   });
 </script>
 </body>
