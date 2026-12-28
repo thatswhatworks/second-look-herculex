@@ -1,0 +1,31 @@
+# Second Look for HerculeX
+
+> A CPU-only Python command-line tool that suggests more places to read on unwrapped Herculaneum papyrus, using ink pictures that are already saved. It works on a finished HerculeX scan, or on any tifxyz surface with one flat ink prediction. MIT licensed code. Version 0.1.0.
+
+Who it is for: researchers and Vesuvius Challenge entrants who already have HerculeX output or an ink prediction and want more places worth inspecting, especially when the suggestion list is short or empty.
+
+Two modes:
+
+- `herculex`: input is a finished scan folder (`.../unwrapping/level/SCROLL/SCAN`). HerculeX's own list stays first and unchanged; extra places from pieces its sample check left out follow, each with a reason and any warning.
+- `surface`: input is one flat ink map (TIFF or `.npy`), its `tifxyz` folder (`x.tif`, `y.tif`, `z.tif`) and the microns per pixel. HerculeX is not needed.
+
+Output: `second-look.json`, `second-look.csv`, close-up pictures and a run record, written to a new folder. The input is not changed.
+
+How to run: `pip install -r requirements.txt`, then `python second_look.py herculex SCAN_FOLDER --out OUT --pictures 5`, or `python second_look.py surface --prediction MAP.tif --tifxyz SURFACE --um MICRONS --out OUT --pictures 5`. Python 3.10 or newer.
+
+What it is not: it does not unwrap scrolls, run ink detection, clean or repair HerculeX output, or read letters. A suggested place is not a reading. It cannot help on pieces under 10 mm on either side, and by default needs about 20 mm. It has been tried on one real HerculeX scan (11 selected pieces of PHerc. 846B); its one real-data test in surface mode missed.
+
+## Docs
+
+- [README](https://github.com/thatswhatworks/second-look-herculex/blob/main/README.md): what it does, how to run it, evidence and limits
+- [Instructions for AI agents](https://github.com/thatswhatworks/second-look-herculex/blob/main/AGENTS.md): exact commands, input rules, fixes for stop messages
+- [Third-party work and licences](https://github.com/thatswhatworks/second-look-herculex/blob/main/THIRD-PARTY.md): credits and data terms
+
+## Code
+
+- [second_look.py](https://github.com/thatswhatworks/second-look-herculex/blob/main/second_look.py): the tool
+
+## Optional
+
+- [Changes](https://github.com/thatswhatworks/second-look-herculex/blob/main/CHANGELOG.md): release notes
+- [Independent runs](https://github.com/thatswhatworks/second-look-herculex/blob/main/EVIDENCE.md): runs by people other than the author

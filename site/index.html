@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Second Look for HerculeX: more places to read on unwrapped Herculaneum papyrus</title>
+<meta name="description" content="A CPU-only tool that suggests more places to read on unwrapped Herculaneum papyrus, from ink pictures that are already saved. Works with HerculeX or any tifxyz surface.">
+<meta property="og:title" content="Second Look for HerculeX">
+<meta property="og:description" content="More places to read on unwrapped Herculaneum papyrus, from ink pictures you already have.">
+<meta property="og:image" content="assets/second-look.jpg">
+<style>
+  :root { color-scheme: light dark; }
+  body { font: 1.05rem/1.6 system-ui, sans-serif; max-width: 44rem; margin: 0 auto; padding: 1.5rem 1rem 4rem; }
+  img { max-width: 100%; height: auto; border-radius: 4px; }
+  h1, h2 { line-height: 1.2; text-wrap: balance; }
+  h2 { margin-top: 2.5rem; }
+  pre { background: color-mix(in srgb, currentColor 8%, transparent); padding: 1rem; border-radius: 6px; white-space: pre-wrap; overflow-wrap: anywhere; font-size: .9rem; }
+  code { font-family: ui-monospace, monospace; }
+  dt { font-weight: 600; margin-top: 1rem; }
+  dd { margin: 0; }
+</style>
+</head>
+<body>
+<main>
+<img src="assets/second-look.jpg" width="1280" height="640" alt="Second Look for HerculeX. An owl drawn like an X-ray, with rolled papyrus scrolls for eyes, one framed in an orange square.">
+<h1>Scan once. Look twice.</h1>
+<p>Second Look for HerculeX helps Vesuvius Challenge researchers find more places to inspect on the Herculaneum scrolls. It uses the ink maps from your finished scan. No GPU or new ink detection run required. A suggested place is a suggestion to look, not confirmed text.</p>
+<p>Your original suggestions stay first and unchanged. Each additional entry includes coordinates, explains why the piece was set aside and lists any warnings.</p>
+<p><a href="https://github.com/thatswhatworks/second-look-herculex">Code, evidence and limits on GitHub</a></p>
+
+<h2>Run it with your AI agent</h2>
+<p>Paste this into a coding agent that can run commands and fill in the one line about your data.</p>
+<pre><code>Run Second Look (https://github.com/thatswhatworks/second-look-herculex) on my own data.
+My data is EITHER a finished HerculeX scan folder (.../unwrapping/level/SCROLL/SCAN)
+OR an ink map (TIFF or .npy), its tifxyz surface folder and the microns per ink-map pixel.
+Mine is: &lt;PASTE FOLDER OR FILES HERE&gt;
+
+Clone the repository, read its AGENTS.md, make a virtual environment, install
+requirements.txt, and run the matching command with --pictures 5 and a new --out folder.
+
+Do not change my input folders. Do not upload or post anything. Do not open the result
+pictures or spreadsheet, and never put positions, coordinates, letters or words from my
+data in your reply. A suggested place is only a place to look, never confirmed text.
+
+Reply with the results folder and one line I can share: mode, ink reader, and the first
+line the run printed (counts only), or the error message with folder names removed.
+</code></pre>
+
+<h2>Or try the example yourself</h2>
+<p>One command on macOS or Linux, with Python 3.10 or newer:</p>
+<pre><code>git clone https://github.com/thatswhatworks/second-look-herculex &amp;&amp; cd second-look-herculex &amp;&amp; python3 -m venv .venv &amp;&amp; ./.venv/bin/pip install -r requirements.txt &amp;&amp; ./.venv/bin/python second_look.py herculex example/PHerc0846B --out try --pictures 4</code></pre>
+
+<h2>What it works on</h2>
+<dl>
+<dt>A finished HerculeX scan</dt>
+<dd>HerculeX's own list stays first and unchanged. Extra places follow from pieces its sample check left out, each with a reason and any warning.</dd>
+<dt>Any tifxyz surface with one flat ink map</dt>
+<dd>A TIFF or NumPy ink prediction, the surface's x, y and z files and the pixel size. HerculeX is not needed.</dd>
+</dl>
+
+<h2>What one real example showed</h2>
+<p>On 11 pieces of PHerc. 846B, chosen because they are near known writing, HerculeX's own list was empty and Second Look gave four places. Two of the four led back to published letters. This is one selected example. It does not show how often this happens, and no new letters are claimed.</p>
+
+<h2>Limits</h2>
+<ul>
+<li>One real HerculeX scan so far.</li>
+<li>The one real-data test on a plain surface, PHerc. 306B, missed.</li>
+<li>It does not unwrap scrolls, run ink detection or read letters.</li>
+<li>It skips pieces under 10 mm on either side, and by default needs about 20 mm.</li>
+</ul>
+
+<p>Second Look is by Matthew Gonzalez. It is an independent companion to <a href="https://github.com/adambetka2/HerculeX">HerculeX</a> by Adam Betka, not an official HerculeX release. Code under the MIT License.</p>
+</main>
+</body>
+</html>

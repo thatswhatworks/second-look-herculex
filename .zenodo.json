@@ -1,0 +1,13 @@
+{
+  "title": "Second Look for HerculeX",
+  "upload_type": "software",
+  "description": "A command-line tool that suggests additional places worth inspecting on unwrapped Herculaneum papyrus, using ink pictures that are already saved. It works on a finished HerculeX scan, keeping HerculeX's own list first, or on any tifxyz surface with one flat ink prediction. It runs on a CPU, runs no ink reader of its own, and a suggested place is not a reading.",
+  "creators": [{"name": "Gonzalez, Matthew"}],
+  "access_right": "open",
+  "license": "MIT",
+  "notes": "The MIT License covers the code and documents only. The example scroll data in example/ and pictures/ is from the Vesuvius Challenge and is CC BY-NC 4.0. See THIRD-PARTY.md.",
+  "keywords": ["Vesuvius Challenge", "Herculaneum papyri", "HerculeX", "virtual unwrapping", "ink detection", "tifxyz"],
+  "related_identifiers": [
+    {"identifier": "https://github.com/adambetka2/HerculeX", "relation": "references", "scheme": "url"}
+  ]
+}

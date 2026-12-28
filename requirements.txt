@@ -1,4 +1,4 @@
-# tested on a Mac with Python 3.14 (numpy 2.5, Pillow 13.0, tifffile 2026.12, imagecodecs 2026.11)
+# Python 3.10 or newer. Tested on a Mac with Python 3.11, 3.12 and 3.14 (newest: numpy 2.5, Pillow 13.0, tifffile 2026.12, imagecodecs 2026.11)
 numpy
 Pillow>=10.1
 tifffile

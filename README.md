@@ -6,6 +6,43 @@ Second Look for HerculeX helps Vesuvius Challenge researchers find more places t
 
 Your original suggestions stay first and unchanged. Each additional entry includes coordinates, explains why the piece was set aside and lists any warnings.
 
+---
+
+## Run it with your AI agent
+
+Paste this into a coding agent that can run commands, such as Claude Code, Cursor, Codex or Gemini CLI, and fill in the line about your data. The reply carries counts only, no positions or text. I have not tested the prompt in each of those agents.
+
+```text
+Run Second Look (https://github.com/thatswhatworks/second-look-herculex) on my own data.
+My data is EITHER a finished HerculeX scan folder (.../unwrapping/level/SCROLL/SCAN)
+OR an ink map (TIFF or .npy), its tifxyz surface folder and the microns per ink-map pixel.
+Mine is: <PASTE FOLDER OR FILES HERE>
+
+Clone the repository, read its AGENTS.md, make a virtual environment, install
+requirements.txt, and run the matching command with --pictures 5 and a new --out folder.
+
+Do not change my input folders. Do not upload or post anything. Do not open the result
+pictures or spreadsheet, and never put positions, coordinates, letters or words from my
+data in your reply. A suggested place is only a place to look, never confirmed text.
+
+Reply with the results folder and one line I can share: mode, ink reader, and the first
+line the run printed (counts only), or the error message with folder names removed.
+```
+
+**Or run the packaged example yourself**, on macOS or Linux:
+
+```sh
+git clone https://github.com/thatswhatworks/second-look-herculex && cd second-look-herculex && python3 -m venv .venv && ./.venv/bin/pip install -r requirements.txt && ./.venv/bin/python second_look.py herculex example/PHerc0846B --out try --pictures 4
+```
+
+It should report `normal list 0 places, second look 4 more`.
+
+[![Open in Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/thatswhatworks/second-look-herculex/blob/main/demo.ipynb) Or try the example in your browser (Google sign-in needed).
+
+---
+
+## What one real scan showed
+
 On 11 pieces of PHerc. 846B, chosen because they are near known writing, HerculeX's own list was empty and Second Look gave four places. Two of the four led back to published letters ([details](#pherc-846b-a-real-herculex-scan)).
 
 [![Piece 4504, the saved ink and papyrus with the suggested place outlined](pictures/846B-piece-4504.png)](pictures/846B-piece-4504.png)
@@ -14,11 +51,20 @@ On 11 pieces of PHerc. 846B, chosen because they are near known writing, Hercule
 
 **A reason to hesitate on 4600.** The opposite face scored 88% as much in HerculeX’s samples. Check the side before trusting this suggestion. There is no reference score for this place. The quick start below saves its picture as `try/place-03.png`.
 
+## What it works on
+
+| What you have | Mode | What it reads |
+|---|---|---|
+| A finished HerculeX scan | [`herculex`](#use-it-on-your-own-herculex-scan) | The scan folder's `sheet/layout.json` and saved ink and papyrus pictures. |
+| Any `tifxyz` surface with one flat ink map, with or without HerculeX | [`surface`](#use-it-on-another-ink-map) | `x.tif`, `y.tif`, `z.tif` and one prediction TIFF or `.npy`. |
+
+In `herculex` mode, HerculeX's own list stays first and unchanged, and Second Look helps most when that list is short or empty. By default both modes need a stretch of papyrus about 20 mm across.
+
 ## Quick start
 
 On GitHub choose **Code → Download ZIP**, unpack the archive and open a terminal in the folder containing `second_look.py`. For a particular version, download the source ZIP from its release page.
 
-Use Python 3. This release was tested on macOS with Python 3.14.
+You need Python 3.10 or newer; the newest Python is not required. The code has been tested on macOS with Python 3.11, 3.12 and 3.14. `requirements.txt` installs the four packages, including Pillow 10.1 or newer.
 
 - macOS or Linux, run `python3 -m venv .venv` then `source .venv/bin/activate`.
 - Windows Command Prompt, run `py -m venv .venv` then `.venv\Scripts\activate.bat`. Windows is untested.
@@ -98,7 +144,7 @@ Four related tools also help choose where to look.
 - **[Ink Prospector](https://github.com/neg-0/vesuvius-research/tree/main/ink-prospector)**, by neg-0, looks for ink before a scroll is unwrapped. It grows small pieces of sheet from many starting points in the scan, reads both faces with an ink model, and ranks the pieces. It can also score existing `tifxyz` surfaces, including HerculeX sheets, and has a 3D viewer and a local app. I have read its description but have not run it or compared it with Second Look.
 - **[Letter Hunter](https://github.com/davidgoldberg6060-oss/vesuvius-ink-toolkit)** by Treyvon Pattillo ranks agreement between two readers’ maps of the same surface on a CPU. I reviewed its description and have not run it.
 
-Second Look starts with the pieces HerculeX skipped. It uses the pictures already on disk. One saved ink map is sufficient. The optional second map in surface mode checks the reverse direction. It does not measure agreement between different readers.
+**What is different here.** Second Look searches the saved ink maps of the pieces HerculeX's sample check left out, and ranks places by how much of each square the map marks as confident ink. It keeps HerculeX's own list first and runs no ink reader. One saved ink map is sufficient. The optional second map in surface mode checks the reverse direction. It does not measure agreement between different readers.
 
 **Sift comparison on the same 11 pieces of PHerc. 846B.** I ran Sift's reading and ranking code on the same 11 pieces and counted the published single letter marks inside the papyrus each tool asks a person to inspect:
 
@@ -156,7 +202,7 @@ python second_look.py herculex OUTPUTS/runs/unroll/SCROLL-SCAN-wsm/root/unwrappi
 python before_after.py OUTPUTS/runs/unroll/SCROLL-SCAN-wsm/root/unwrapping/level/SCROLL/SCAN second-look/second-look.json before-after.png
 ```
 
-That is the folder for HerculeX's standard run. `OUTPUTS` is HerculeX's output folder, normally `data/outputs`. Other runs save elsewhere:
+That is the folder for HerculeX's standard run, which uses its default `wsm` mode. (The `level` that appears in every path below is a folder name, whichever mode you ran.) `OUTPUTS` is HerculeX's output folder, normally `data/outputs`. Other runs save elsewhere:
 
 | How you ran HerculeX | Folder to give Second Look |
 |---|---|
@@ -262,7 +308,7 @@ The default CSV always has the same columns. `--other-side` adds `comparable`. S
 
 ## Use it on another ink map
 
-If you have an ink prediction on a `tifxyz` surface, you do not need HerculeX:
+`surface` mode does not depend on HerculeX. If you have one flat ink prediction on a `tifxyz` surface, from whatever tool made them, this is the mode to use:
 
 ```sh
 python second_look.py surface --prediction prediction.tif --tifxyz surface_folder --um 2.401 --out second-look --pictures 5
@@ -324,6 +370,8 @@ The file does not state its pixel size. The 2.401 micron size is my assumption. 
 A bad result is as useful as a good one. [Fill in the short report](https://github.com/thatswhatworks/second-look-herculex/issues/new?template=report.yml). It asks where you would have looked next or whether you would have stopped, the version, mode and ink reader, the one-line summary the run printed, whether any place was worth a closer look, how long it took and any error.
 
 **Please do not post pictures, positions or words from unread text.**
+
+Runs by people other than the author are logged in [EVIDENCE.md](EVIDENCE.md).
 
 ## Author, credits and licences
 

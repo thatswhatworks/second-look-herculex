@@ -1,15 +1,58 @@
-# Second Look: instructions for AI coding helpers
+# Second Look: instructions for AI coding agents
+
+## What this is
+
+Second Look is a command-line tool in Python, CPU only, for unwrapped Herculaneum papyrus. It suggests additional places worth inspecting, from ink pictures that are already saved. It runs no ink reader and does not change, clean or repair any HerculeX output.
+
+- **Use it** when someone has a finished HerculeX scan and wants more places to read than its own list offers, or has one flat ink prediction on a `tifxyz` surface.
+- **Do not use it** to unwrap a scroll, to run ink detection, or to judge what a mark says. It cannot help on pieces under 10 mm on either side, and by default needs about 20 mm.
+
+## Do this
+
+1. Ask which input the user has: a HerculeX scan folder, or an ink map with its `tifxyz` folder and the microns per pixel.
+2. Make a virtual environment and run `pip install -r requirements.txt`.
+3. Run the matching command below with `--pictures 5` and a new `--out` folder.
+4. If it stops, find the message in the table below and apply the fix.
+5. Reply with the results folder and the one-line summary.
+
+## The one-line summary to report
+
+`Second Look 0.1.0 | mode | ink reader | first line the run printed`
+
+The first line holds counts, not positions, for example `normal list 0 places, second look 4 more. {'pieces': 11, ...}`. Do not add anything from the result files.
 
 ## Rules
 
-- Never call a suggested place a confirmed letter. A place is only a suggestion to look.
+- Never call a suggested place or box confirmed text or a confirmed letter. A place is only a suggestion to look.
 - Never post pictures, positions or words from unread text.
+- Do not open the result pictures or spreadsheet unless the user asks you to: that sends unread material to your provider.
 - Never change HerculeX's own list. The normal list is rebuilt first and left untouched.
 - Never edit or write into the input scan or surface folder. Write only to `--out`.
 
+## Prompt people paste
+
+The same text is at the top of README.md.
+
+```text
+Run Second Look (https://github.com/thatswhatworks/second-look-herculex) on my own data.
+My data is EITHER a finished HerculeX scan folder (.../unwrapping/level/SCROLL/SCAN)
+OR an ink map (TIFF or .npy), its tifxyz surface folder and the microns per ink-map pixel.
+Mine is: <PASTE FOLDER OR FILES HERE>
+
+Clone the repository, read its AGENTS.md, make a virtual environment, install
+requirements.txt, and run the matching command with --pictures 5 and a new --out folder.
+
+Do not change my input folders. Do not upload or post anything. Do not open the result
+pictures or spreadsheet, and never put positions, coordinates, letters or words from my
+data in your reply. A suggested place is only a place to look, never confirmed text.
+
+Reply with the results folder and one line I can share: mode, ink reader, and the first
+line the run printed (counts only), or the error message with folder names removed.
+```
+
 ## Exact commands
 
-Install requirements first: `pip install -r requirements.txt` (tested with Python 3.14 on a Mac).
+Install requirements first: `pip install -r requirements.txt` (Python 3.10 or newer; tested on a Mac with 3.11, 3.12 and 3.14).
 
 - **HerculeX mode (default `reader-v3`):**
   `python second_look.py herculex LEVEL_FOLDER --out OUT_DIR --pictures 5`

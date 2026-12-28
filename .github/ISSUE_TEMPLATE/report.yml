@@ -4,7 +4,7 @@ title: "Report: "
 body:
   - type: markdown
     attributes:
-      value: "**Please do not post pictures, positions or words from unread text.**"
+      value: "**Please do not post pictures, positions, coordinates or words from unreleased or unread scrolls.** Counts and general words are enough."
   - type: input
     id: mode
     attributes:
@@ -58,4 +58,5 @@ body:
     id: error
     attributes:
       label: Any error message
+      description: Error messages can include folder names. Remove any that name an unreleased scroll.
       render: text

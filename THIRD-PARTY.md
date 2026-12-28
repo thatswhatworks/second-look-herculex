@@ -2,6 +2,9 @@
 
 Second Look for HerculeX is by Matthew Gonzalez. It is an independent companion to HerculeX, not an official HerculeX release. The MIT License in `LICENSE` covers the original code and documents only. It does not cover the material below.
 
+## Project artwork
+The banner and preview artwork (`.github/banner.png`, `.github/social-preview.jpg` and `site/assets/second-look.jpg`) is Copyright (c) 2026 Matthew Gonzalez, all rights reserved. The MIT License does not cover it.
+
 ## HerculeX, code
 Parts of `second_look.py` and `evidence/skipped_pieces.py` are ported from HerculeX, https://github.com/adambetka2/HerculeX. The example pieces were traced and flattened with it.
 

@@ -1,0 +1,26 @@
+cff-version: 1.2.0
+message: "If you use Second Look, please cite it as below."
+type: software
+title: "Second Look for HerculeX"
+authors:
+  - family-names: "Gonzalez"
+    given-names: "Matthew"
+version: "0.1.0"
+date-released: "2026-12-27"
+license: MIT
+repository-code: "https://github.com/thatswhatworks/second-look-herculex"
+url: "https://github.com/thatswhatworks/second-look-herculex"
+abstract: >-
+  A command-line tool that suggests additional places worth inspecting on
+  unwrapped Herculaneum papyrus, using ink pictures that are already saved. It
+  works on a finished HerculeX scan, keeping HerculeX's own list first, or on any
+  tifxyz surface with one flat ink prediction. It runs on a CPU, runs no ink
+  reader of its own, and a suggested place is not a reading. The MIT license
+  covers the code and documents; the example scroll data is CC BY-NC 4.0.
+keywords:
+  - "Vesuvius Challenge"
+  - "Herculaneum papyri"
+  - "HerculeX"
+  - "virtual unwrapping"
+  - "ink detection"
+  - "tifxyz"
