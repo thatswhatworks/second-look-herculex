@@ -377,6 +377,8 @@ Runs by people other than the author are logged in [EVIDENCE.md](EVIDENCE.md).
 
 Second Look is by Matthew Gonzalez. It is an independent companion to HerculeX, not an official HerculeX release.
 
+It was built with help from AI tools: ChatGPT, Gemini and Claude.
+
 The window, ranking and orientation rules come from [HerculeX](https://github.com/adambetka2/HerculeX) by Adam Betka, MIT License. The example's ink pictures were made with [Reader v3](https://huggingface.co/domenicor046/reader-v3) by Domenico Russo. The scroll data comes from the Vesuvius Challenge.
 
 Different material here has different terms:
