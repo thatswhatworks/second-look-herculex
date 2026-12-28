@@ -10,13 +10,20 @@ HerculeX's own list stays first and unchanged. Second Look is for researchers wh
 
 On 11 pieces of PHerc. 846B, chosen because they are near known writing, HerculeX's own list was empty and Second Look gave four places. Two of the four led back to published letters ([details](#pherc-846b-a-real-herculex-scan)).
 
-[![Two pieces of PHerc. 846B. Before: an ink picture with no suggested place. After: the same picture with an orange box around bright letter shapes.](pictures/846B-before-after-narrow.png)](pictures/846B-before-after.png)
+[![Piece 4504, the saved ink and papyrus with the suggested place outlined](pictures/846B-piece-4504.png)](pictures/846B-piece-4504.png)
 
-*The ink pictures are the ones HerculeX saved. The orange box, 20 mm wide, is the new suggestion. Larger views: [both pieces with the papyrus](pictures/846B-before-after.png), or [piece 4504 alone](pictures/846B-piece-4504.png), the clearer case. On piece 4383, any box would have touched marked writing ([details](#pherc-846b-a-real-herculex-scan)).*
+**Start with piece 4504.** The second suggestion covers more of the mapped letter area than any other allowed square on this piece. On [4383](pictures/846B-before-after.png), every allowed square touches a marked area. Both pieces were selected near known writing.
+
+**A reason to hesitate on 4600.** The opposite face scored 88% as much in HerculeX’s samples. Check the side before trusting this suggestion. There is no reference score for this place. The quick start below saves its picture as `try/place-03.png`.
 
 ## Quick start
 
-You need Python 3. Tested with Python 3.11, 3.12 and 3.14, on a Mac. If your Python asks for a virtual environment, create and activate one first (`python3 -m venv .venv && source .venv/bin/activate`).
+On GitHub choose **Code → Download ZIP**, unpack the archive and open a terminal in the folder containing `second_look.py`. For a particular version, download the source ZIP from its release page.
+
+Use Python 3. This release was tested on macOS with Python 3.14.
+
+- macOS or Linux, run `python3 -m venv .venv` then `source .venv/bin/activate`.
+- Windows Command Prompt, run `py -m venv .venv` then `.venv\Scripts\activate.bat`. Windows is untested.
 
 ```sh
 pip install -r requirements.txt
@@ -27,13 +34,14 @@ You should see:
 
 ```text
 normal list 0 places, second look 4 more. {'pieces': 11, 'passed': 0, 'skipped': 4, 'too_small': 7, 'missing': 0}
+7 pieces too small for the requested grid.
    1. piece 4383, share 0.060: two sample squares were quiet
    2. piece 4504, share 0.044: two sample squares were quiet
    3. piece 4600, share 0.024: two sample squares were quiet. WARNING: the other side scored 88% of this side (limit 40%), check which side the ink is on
    4. piece 4603, share 0.016: two sample squares were quiet
 ```
 
-Then:
+If you repeat the command, choose a fresh output directory. Use `--replace` only for unchanged files recorded by the prior `run.json`. A folder with results but no `run.json` needs a new directory.
 
 1. Open `try/place-02.png`: the ink picture of piece 4504 on the left, the papyrus on the right, the place outlined.
 2. Open `try/second-look.csv` for every place, why its piece was left out, and any warning.
@@ -63,33 +71,36 @@ I ran Second Look on 11 finished pieces of PHerc. 846B (volume 20250804142305), 
 
 **What 74.1% measures.** Published boxes mark five groups of letters on this scroll. I mapped them onto the two pieces and counted the area inside them, 3.25 cm². The boxes include bare papyrus between strokes, so this is not a share of ink or of letters. I matched 10,396 points inside those boxes to the traced pieces, and 9,254 of them are counted here. The other 11% fell on smaller pieces, or too few landed on one of these two pieces to count that group there, so they are not part of the 74.1%.
 
-**How much credit Second Look deserves:**
+**What this example shows**
 
-- **Not for choosing the pieces.** Pieces 4504 and 4383 are also the two largest pieces left out. Opening the largest first would have brought up the same two.
-- **For where to look on them.** Its two places covered 74.1% of the mapped letter-group area. Places of the same size, averaged over every allowed place on those pieces, covered 36%. The two places measure 8 cm² together, about a third of the two pieces' 23.7 cm². That compares areas; I did not test whether anyone reads faster.
-- **Mostly on one piece.** About two thirds of that gain comes from piece 4504, where the place covered the most of 25 possible places. On piece 4383, every one of the 24 possible places touches a marked area, and 9 of them, counting Second Look's own, cover at least as much.
+- **The ranking itself is not new.** The same four places are available from HerculeX’s ranking. On a temporary copy of these 11 pieces, I routed the identical ink pictures through HerculeX’s plain-ink path to bypass its sample filter. Its own program returned the same places in the same order. Second Look keeps the original list, adds the skipped places with reasons, pictures and warnings, and leaves the scan untouched. This comparison covers only this example. A longer scan can fill the original list with places from pieces that passed.
+- **It does not help choose the pieces.** Pieces 4504 and 4383 are also the two largest pieces left out. Opening the largest first would have brought up the same two.
+- **It helps with where to look on them.** Its two places covered 74.1% of the mapped letter-group area. Places of the same size, averaged over every allowed place on those pieces, covered 36%. The two places measure 8 cm² together, about a third of the two pieces' 23.7 cm². That compares areas; I did not test whether anyone reads faster.
+- **Most of the gain is on one piece.** About two thirds of that gain comes from piece 4504, where the place covered the most of 25 possible places. On piece 4383, every one of the 24 possible places touches a marked area, and 9 of them, counting Second Look's own, cover at least as much.
 - **The order was not the best one here.** Second Look's first place, on 4383, covered 34% of the mapped area. Its place on the largest piece, 4504, covered 40%. Swapping the first two suggestions would have given a better first look. This says nothing about what a person browsing the largest piece would find.
 - Places 3 and 4 are on pieces where I mapped no letter areas, so they are unscored. Place 3 carries a side warning.
 
 This shows that checking a skipped piece can lead back to known writing. It does not show how often that happens across a scroll, and I claim no new letters. The boxes were drawn on a picture made with the same ink reader, Reader v3, so they are not independent of it.
 
-**What you can repeat.** The four places and the pictures come from the files here. You cannot repeat the 74.1% from this repository: it needs the published letter marks, which are not included because I found no stated reuse terms for them. The reported figures are in [evidence/846b-comparison.json](evidence/846b-comparison.json). To redraw the three pictures after the command in [Quick start](#quick-start):
+**What you can repeat.** The four places and the pictures come from the files here. You cannot repeat the 74.1% from this repository: it needs the published letter marks, which are not included because I found no stated reuse terms for them. The reported figures are in [evidence/846b-comparison.json](evidence/846b-comparison.json). To redraw the pictures after the command in [Quick start](#quick-start):
 
 ```sh
 python before_after.py example/PHerc0846B try/second-look.json both.png
 python before_after.py example/PHerc0846B try/second-look.json narrow.png --narrow
 python before_after.py example/PHerc0846B try/second-look.json piece-4504.png --place 2
+python before_after.py example/PHerc0846B try/second-look.json piece-4600.png --place 3 --narrow
 ```
 
 ### Compared with Sift, and related tools
 
-Three other tools work on the same question of where to look, and do things Second Look does not:
+Four related tools also help choose where to look.
 
 - **[Sift](https://github.com/comoke/HerculeX/releases/tag/sift-2026-12)**, by comoke, is built on HerculeX. It runs ink readers itself (Reader v3 by default, with Argus V3, ScribblePU and others to choose), ranks 1 cm windows across all the surfaces you give it, and draws the best spots with a wider view around each. Each spot comes with checks on the other face of the sheet, shuffled depth and blank places, and it reads a known text first to show your machine is reading right. It takes HerculeX pieces, published winding sheets or other tifxyz surfaces. Its own page reports finding known prize sheets again on two scrolls, and describes a miss on a third. It needs an NVIDIA graphics card or an Apple silicon Mac, and it downloads scan data.
 - **[scrollread](https://github.com/phantom755/scrollread)**, by phantom755, reads every winding of a whole unrolled scroll with two open ink detectors (Argus V3 and Rectina m6). It draws each winding and the whole scroll, lists the places that look most like writing, with a control for how far to trust the list, and exports the ink for other tools. It also takes single surfaces. It is made for a graphics card, and a whole scroll means a large download.
 - **[Ink Prospector](https://github.com/neg-0/vesuvius-research/tree/main/ink-prospector)**, by neg-0, looks for ink before a scroll is unwrapped. It grows small pieces of sheet from many starting points in the scan, reads both faces with an ink model, and ranks the pieces. It can also score existing `tifxyz` surfaces, including HerculeX sheets, and has a 3D viewer and a local app. I have read its description but have not run it or compared it with Second Look.
+- **[Letter Hunter](https://github.com/davidgoldberg6060-oss/vesuvius-ink-toolkit)** by Treyvon Pattillo ranks agreement between two readers’ maps of the same surface on a CPU. I reviewed its description and have not run it.
 
-Second Look is much narrower. It runs no reader and needs no graphics card or new download: it reads pictures HerculeX already saved, and looks only at the pieces HerculeX left out. If you want fresh readings, checks on each spot, or a whole scroll from the start, use one of those two.
+Second Look starts with the pieces HerculeX skipped. It uses the pictures already on disk. One saved ink map is sufficient. The optional second map in surface mode checks the reverse direction. It does not measure agreement between different readers.
 
 **Sift comparison on the same 11 pieces of PHerc. 846B.** I ran Sift's reading and ranking code on the same 11 pieces and counted the published single letter marks inside the papyrus each tool asks a person to inspect:
 
@@ -131,14 +142,14 @@ Full tables: [every size](evidence/table.csv), [reading cost](evidence/reading-c
 ## Limits
 
 - **One real HerculeX scan so far:** 11 selected pieces of one scroll.
-- **One real surface-mode test, and it missed:** PHerc. 306B ([details](#pherc-306b-a-miss-in-surface-mode)).
+- **The surface-mode location test missed** on PHerc. 306B ([details](#pherc-306b-a-miss-in-surface-mode)).
 - **The simulation is not HerculeX.** The predictions come from a different ink reader, the pieces are my cuts, and the side and scrambled checks could not be copied, so they were treated as passed. Real HerculeX may leave out more or less.
 - **The 16 simulation layouts overlap** and come from one surface. They are not 16 independent tests.
 - **The public labels may be related to the model that made the predictions.** That could flatter the simulation.
 - **A suggested place is not a reading.** Bright marks can be noise or ink from a neighbouring sheet. Expect some empty places.
-- **Pieces smaller than one 20 mm place are never suggested.**
+- **Default suggestions need a square about 20 mm across.** A result with no piece large enough means no check was possible. Smaller windows are optional and experimental.
 - **Edge places can outrank fuller ones beside them.** Look a few millimetres around each place.
-- **The ranking is HerculeX's own.** I have not shown that it is the best order for pieces HerculeX left out.
+- **The default ranking uses HerculeX’s rules.** I have not shown that it is the best order for pieces HerculeX left out.
 
 ## Use it on your own HerculeX scan
 
@@ -153,15 +164,34 @@ That is the folder for HerculeX's standard run. `OUTPUTS` is HerculeX's output f
 |---|---|
 | `./run.sh unwrap` (standard) | `OUTPUTS/runs/unroll/SCROLL-SCAN-wsm/root/unwrapping/level/SCROLL/SCAN` |
 | `./run.sh unwrap --mode m7` | `OUTPUTS/runs/unroll/SCROLL-SCAN/root/unwrapping/level/SCROLL/SCAN` |
+| m7 straight from CT | `OUTPUTS/runs/unroll/SCROLL-SCAN-m7-ct/root/unwrapping/level/SCROLL/SCAN` |
 | An older level-mode run | `OUTPUTS/unwrapping/level/SCROLL/SCAN` |
 
-Not sure? Look for the folder that holds both `sheet/layout.json` and `faces/level-0`. I took these paths from HerculeX's code on December 27, 2026. I have not made a full run in each mode.
+`UNROLL_RUNS` can move the `OUTPUTS/runs/unroll` folder. For the default square, trace strips taller and wider than 20 mm. A plain-ink-only scan has no Reader v3 sample filter to revisit.
+
+Look for the folder that holds both `sheet/layout.json` and `faces/level-0`. I took these paths from HerculeX's code on December 27, 2026. I have not made a full run in each mode.
 
 Second Look reads HerculeX's saved `sheet/layout.json` and `faces/level-0/UNIT/piece-NNNN` files, which hold the results of its default ink reader, Reader v3. It writes only to `--out`:
 
 - `second-look.json`: the normal list, then the extra places, best first.
-- `second-look.csv`: the extra places, one per line, with the same columns every time (blank where one does not apply).
-- `place-01.png` and so on: close views, turned upright.
+- `second-look.csv` holds the extra places, one per line. Optional modes add columns.
+- `place-01.png` and following pictures show upright close views.
+- `run.json` identifies the tool version, mode, reader or supplied input names, options, output checksums and time. It records folder names including the scroll and scan in HerculeX mode. Keep it private when reporting results. The `version` number in `second-look.json` identifies its file format.
+
+### Optional experiments
+
+Default mode uses the original square and share ranking. Try each option in a separate output folder.
+
+| Option | What changes |
+|---|---|
+| `--shape strip` or `--shape small-square` | Request a nominal 20 by 10 mm or 10 by 10 mm view. Actual sizes depend on the pixel grid. |
+| `--shape auto` | Try a square first, then a strip when no square fits. A square rejected for too much ink does not trigger a strip. |
+| `--views 1` or `--views 2` | Optimize the total area of strong interior ink across up to that many compatible extra views. This is a different ranking and can select artifacts. |
+| `--max-area-cm2 N` | Limit valid papyrus in the extra views. Combining with `--views` applies both limits. A tight budget may leave fewer views. |
+| `--checks` | Record what was checked or missing in the JSON. HerculeX sample scores describe a piece. They cannot clear a particular spot. |
+| `--ct-crop FILE` | In surface mode, flag dark or missing pixels in an aligned 2D CT image. This is a warning only. Check the registration yourself. |
+
+These options do not establish better results on a new scroll. They leave the normal list alone.
 
 **What is left out.** "Strong ink" is grey 235 of 255. An extra place with no strong ink is not suggested. Places with more than 25 percent (a quarter) strong ink are dropped, as in HerculeX. Those cutoffs were set for Reader v3, so check the printed counts of dropped places when using other readers. The run prints these counts when they are above zero. If the scan has no Reader v3 ink pictures, the run stops and says that nothing was checked.
 
@@ -186,11 +216,11 @@ python second_look.py herculex OUTPUTS/runs/unroll/SCROLL-SCAN-wsm/root/unwrappi
 python viewer_page.py LEVEL_FOLDER second-look/second-look.json OUTPUTS/website/sheets/NAME
 ```
 
-`LEVEL_FOLDER` is the folder you gave Second Look. `NAME` is the page HerculeX already shows for this scan. The script works for a plain page folder and for a linked one (as `./run.sh unwrap` makes it). For a plain folder it writes `NAME-second-look` beside it; for a linked page it writes beside the real page and puts a link `NAME-second-look` next to `NAME`. With HerculeX's server running, open `/sheets/NAME-second-look/index.html`. The red boxes are the extra places, and `N` and `P` step through them, best first.
+`LEVEL_FOLDER` is the folder you gave Second Look. `NAME` is the page HerculeX already shows for this scan. The script works for a plain page folder and for a linked one (as `./run.sh unwrap` makes it). For a plain folder it writes `NAME-second-look` beside it; for a linked page it writes beside the real page and puts a link `NAME-second-look` next to `NAME`. With HerculeX's server running, open `/sheets/NAME-second-look/index.html`. Use `N` and `P` to step through the extra boxes, best first. HerculeX’s own **Suggested** button is a separate list.
 
 It does not change HerculeX's pages, its own list or your marks. It reuses the pictures HerculeX already made. For a plain folder, marks you draw on the new page join your other marks on that scan, so they also show on your usual page. For a linked page, HerculeX keeps them in a record of their own.
 
-I tried the plain kind in a browser, on a page HerculeX made from a made-up scan, on December 27, 2026. The linked kind has been checked only by the tests, on made-up files, not in a browser. I have not tried either on a page from a real scan. If your HerculeX version lays its pages out differently, the script says so and writes nothing.
+I checked a plain page in a browser on a made-up scan. For the real 846B example, automated checks matched all four boxes to the native viewer page, the folded strip coordinates and the source pixels in both close-up panels. The live browser display on the real scan and linked pages still need a visual check.
 
 ### Reasons and warnings
 
@@ -200,6 +230,7 @@ I tried the plain kind in a browser, on a page HerculeX made from a made-up scan
 | `never sampled, or both samples blank` | Often a small piece. |
 | `other side sampled stronger, check the side` or `both sides sampled strongly, check the side` | Check the side before trusting it. |
 | `the reader also marked scrambled papyrus` | Be sceptical. The reader found "ink" in scrambled data too. |
+| `this side's score is missing` | The chosen side lacks a score. A missing check is unavailable even if another score is present. |
 | `no side record` | HerculeX saved no side check for this piece. |
 | `HerculeX has no Reader v3 result for this piece` | Used with `--reader` when Reader v3 did not save this piece. |
 | `plain surface, no HerculeX piece record` | Surface mode, where HerculeX piece checks do not apply. |
@@ -211,19 +242,19 @@ I tried the plain kind in a browser, on a page HerculeX made from a made-up scan
 <details>
 <summary><b>Every field in the results</b></summary>
 
-`second-look.csv` always writes the same columns, blank where a field does not apply.
+The default CSV always has the same columns. `--other-side` adds `comparable`. Shape, view, area, check and CT options can append shape, dimensions, valid area and strong pixel count. Missing values are blank. JSON also holds check details and unrounded area in enhanced modes.
 
 | Field | Meaning |
 |---|---|
 | `rank` | Order in `second-look.csv`, best first (CSV only). |
-| `share` | Part of the place showing strong ink. Used for ranking. |
+| `share` | Part of the place showing strong ink. Used for default ranking. |
 | `normal` | Whether the place is from HerculeX's own list (JSON only). |
 | `why`, `warning` | Why the piece was left out, and what to check. An empty warning means none applied. |
 | `here`, `other` | In HerculeX mode, HerculeX's sample score for the side it chose and for the opposite side (0.100 is needed). In surface mode with `--other-side`, the place's strong-ink share on this map and on the opposite-side map. |
 | `written`, `scrambled` | Which side HerculeX chose (`near` or `far`), and the scrambled score (0.010 is the limit). |
 | `unit`, `piece` | Band folder name and piece number on the HerculeX scan. |
 | `x_mm`, `y_mm` | Top left corner on the HerculeX strip, or on the surface. |
-| `width_mm`, `height_mm` | Size of the suggested place in mm, 20 by 20 (JSON only). |
+| `width_mm`, `height_mm` | Size of the suggested place in mm, 20 by 20 by default. For strips use `picture_w` and `picture_h` for the saved pixel dimensions. |
 | `picture_x`, `picture_y`, `picture_side` | The place in the **saved** picture, in its own pixels, before any turning. |
 | `mirrored`, `upside_down` | How the saved picture must be turned to stand upright. The close views are already turned. |
 | `um` | Pixel size in microns (JSON only). |
@@ -242,7 +273,7 @@ python second_look.py surface --prediction prediction.tif --tifxyz surface_folde
 - **Prediction:** one flat TIFF or `.npy` file, rows by columns, higher means more ink. Use uint8 (0 to 255), uint16 (0 to 65535) or decimal values from 0 to 1. In a `.npy` file, NaN means off the papyrus. Strong ink means about 0.71 of full scale.
 - **Surface:** `x.tif`, `y.tif` and `z.tif` covering the same area in the same orientation. Missing points are 0 or less.
 - **`--um`:** the size of one prediction pixel in microns. The printed width and height in mm should match your surface.
-- **Refused with a clear message:** several layers or channels, a 0/1 mask, decimals outside 0 to 1, NaN in a TIFF, signed numbers, or a different shape from the surface. Second Look never guesses a scale.
+- **Refused with a clear message:** several layers or channels, a black-and-white mask, whether saved as whole numbers or decimals (a map that is zero everywhere is accepted as quiet), decimals outside 0 to 1, NaN in a TIFF, signed numbers, or a different shape from the surface. Second Look never guesses a scale.
 
 **With ink-sdk:** give `probability.npy`, not `preview.tif`, which is only for looking at. If ink-sdk also saved `probability_primary.npy`, its main map was not the forward one, so run Second Look on both and compare. I have tested `.npy` files I made myself, not a file written by ink-sdk.
 
@@ -253,16 +284,18 @@ python second_look.py surface --prediction prediction.tif --other-side reverse.t
 ```
 
 - `--other-side` must pass the same checks as `--prediction` and have the exact same shape.
-- Second Look works out each place's strong-ink share on both maps (`here` and `other`), adds a warning whenever the other side is over 40 percent of this side, and prints both whole-map shares (noting if the other side is stronger overall).
+- Second Look compares only the pixels that hold a value on both maps. At least half the valid front pixels must have reverse coverage for each comparison, including the whole map. The `comparable` column shows this fraction for a place. Missing reverse coverage gives a blank `other` value. Zero means a measured quiet reverse side.
+- When comparable, `here` and `other` use identical support. A warning appears above 40% of the front score. The front-only `share` still drives the default order. For an unavailable comparison, `here` retains the front share.
 - `--other-side` adds a check only. It never changes the places or their order.
-- I have tested `--other-side` only on made-up maps.
+- The included tests use generated maps. They show that the comparison follows its rules, not how well the warning works on a real scan.
 
-A flipped or turned prediction with the same proportions cannot be detected, so check one place first. There is no normal list or scrambled check in this mode, and no side check unless you pass `--other-side`. On its one real-surface test so far (PHerc. 306B), this mode missed ([details](#pherc-306b-a-miss-in-surface-mode)).
+Matching dimensions cannot rule out a flipped, rotated, shifted or cropped and padded map. Use the map made for this exact surface and verify a landmark first. There is no normal list or scrambled check in this mode, and no side check unless you pass `--other-side`. On PHerc. 306B, the first suggested place missed the location benchmark ([details](#pherc-306b-a-miss-in-surface-mode)).
 
 ## Check it yourself
 
 ```sh
-python test_second_look.py                                  # about 15 seconds
+python test_second_look.py
+python test_inputs.py
 HERCULEX=/path/to/herculex python test_second_look.py       # also compares with HerculeX's own list
 ```
 
@@ -290,7 +323,7 @@ The file does not state its pixel size. The 2.401 micron size is my assumption. 
 
 ## Tell me what happened on your scan
 
-A bad result is as useful as a good one. [Fill in the short report](https://github.com/thatswhatworks/second-look-herculex/issues/new?template=report.yml). It asks for the mode and ink reader, the one-line summary the run printed, whether any place was worth a closer look, how long it took and any error.
+A bad result is as useful as a good one. [Fill in the short report](https://github.com/thatswhatworks/second-look-herculex/issues/new?template=report.yml). It asks where you would have looked next or whether you would have stopped, the version, mode and ink reader, the one-line summary the run printed, whether any place was worth a closer look, how long it took and any error.
 
 **Please do not post pictures, positions or words from unread text.**
 
@@ -312,4 +345,4 @@ Different material here has different terms:
 
 Citations and full notices: [THIRD-PARTY.md](THIRD-PARTY.md).
 
-Version v0.1.0. Change history: [CHANGELOG.md](CHANGELOG.md).
+[First release, v0.1.0](CHANGELOG.md)

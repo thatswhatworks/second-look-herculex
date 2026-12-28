@@ -41,5 +41,12 @@ The `-taught.png` files in `example/` were made with Reader v3 by Domenico Russo
 - The predictions, surfaces and version 2 ink labels for one surface of PHerc. 9B in the public Vesuvius Challenge dataset. `evidence/files.csv` names each file. No label or picture of them is here. The numbers in `evidence/` are measurements by Matthew Gonzalez. The public files keep their own terms. The public ink labels point to the Vesuvius Challenge data licence, https://dl.ash2txt.org/LICENSE.txt, which is stricter than CC BY-NC 4.0.
 - The papyrologists' letter-group marks published for PHerc. 846B. I found no stated reuse terms for them, so neither the marks nor any picture of them is here.
 
+## Related tools, not included
+The README describes each one. No code from them is here.
+- **Letter Hunter** by Treyvon Pattillo, https://github.com/davidgoldberg6060-oss/vesuvius-ink-toolkit. I read its description and have not run it.
+- **Sift** by comoke, https://github.com/comoke/HerculeX (release `sift-2026-12`). Compared on the 11 example pieces.
+- **Ink Prospector** by neg-0, https://github.com/neg-0/vesuvius-research/tree/main/ink-prospector. I read its description and have not run it.
+- **scrollread** by phantom755, https://github.com/phantom755/scrollread.
+
 ## Python packages, not included
 NumPy, Pillow, tifffile and imagecodecs are installed separately from `requirements.txt`, each under its own licence.

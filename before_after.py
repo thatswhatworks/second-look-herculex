@@ -15,6 +15,8 @@ GAP = 15
 
 def caption(r):
     """Why this piece was left out, from the saved record, and any warning."""
+    if r.get('here') is None or r.get('other') is None:
+        return f"Piece {r['piece']} left out: {r['why']}. Incomplete sample record. {r['warning']}"
     need = ' At least 0.100 is needed.' if r['here'] < .1 else ''
     scores = f" Sample scores: this side {r['here']:.3f}, other side {r['other']:.3f}.{need}" if r['written'] else ''
     return f"Piece {r['piece']} left out: {r['why']}.{scores}" + (f" Warning: {r['warning']}." if r['warning'] else '')
@@ -36,8 +38,9 @@ def draw(scan, r, rank, narrow=False, reader='reader-v3'):
     views = [('-taught.png', 'Before: no suggested place'), ('-taught.png', f'After: Second Look place {rank}'), ('.png', 'The same place on the papyrus')][:2 if narrow else 3]
     for k, (end, _) in enumerate(views):
         if not Path(f'{stem}{end}').exists(): raise SystemExit(f'{stem}{end} is missing. Give the same scan folder that Second Look was run on')
-        im = Image.open(f'{stem}{end}').convert('RGB'); x, y, s = r['picture_x'], r['picture_y'], r['picture_side']
-        if k: ImageDraw.Draw(im).rectangle([x, y, x + s, y + s], outline=(255, 150, 0), width=max(4, im.width // (150 if narrow else 250)))
+        im = Image.open(f'{stem}{end}').convert('RGB'); x, y = r['picture_x'], r['picture_y']
+        pw = int(r.get('picture_w', r['picture_side'])); ph = int(r.get('picture_h', r['picture_side']))
+        if k: ImageDraw.Draw(im).rectangle([x, y, x + pw, y + ph], outline=(255, 150, 0), width=max(4, im.width // (150 if narrow else 250)))
         if r['mirrored']: im = im.transpose(Image.Transpose.FLIP_LEFT_RIGHT)
         if r['upside_down']: im = im.transpose(Image.Transpose.FLIP_TOP_BOTTOM)
         tiles.append(im.resize((wide, round(im.height * wide / im.width)), Image.Resampling.LANCZOS))

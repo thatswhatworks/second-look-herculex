@@ -29,7 +29,9 @@ def main():
     if a < len(START) or b < 0: raise SystemExit('this page is not laid out the way this script expects (HerculeX may have changed). Nothing was written')
     page = json.loads(html[a:b]); want = f'level/{level.parent.name}/{level.name}'
     if page.get('scan') != want: raise SystemExit(f'that page shows {page.get("scan")}, but the scan folder is {want}. Nothing was written')
-    page['boxes'] = [dict(x=r['x_mm'], y=r['y_mm'], w=r['width_mm'], h=r['height_mm']) for r in places]   # N and P follow these, best first
+    page['boxes'] = [dict(x=r['x_mm'], y=r['y_mm'], w=r['width_mm'], h=r['height_mm'],
+                          **({k: r[k] for k in ('shape', 'why', 'warning') if k in r and r[k]} if any(k in r for k in ('shape', 'checks')) else {}))
+                     for r in places]   # N and P follow these, best first
     for layer in page['layers']:
         if not layer['path'].startswith(('/', '../')): layer['path'] = f'../{shown.name}/{layer["path"]}'       # reuse the pictures already made
     page['title'] += ' · second look'
@@ -40,7 +42,8 @@ def main():
     text = json.dumps(page, ensure_ascii=False, separators=(',', ':')).replace('</', '<\\/')
     out.write_text(html[:a] + text + html[b:])
     if link != new and not link.is_symlink(): link.symlink_to(new)      # HerculeX's server only looks in OUTPUTS/website/sheets
-    print(f'wrote {out}: {len(places)} places. Open /sheets/{link.name}/index.html on HerculeX\'s server')
+    shapes = sorted({f"{r['width_mm']}x{r['height_mm']} mm" for r in places})
+    print(f'wrote {out}: {len(places)} places ({", ".join(shapes)}). Open /sheets/{link.name}/index.html on HerculeX\'s server and press N/P to jump through each crop')
 
 
 if __name__ == '__main__':

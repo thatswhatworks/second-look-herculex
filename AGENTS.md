@@ -9,7 +9,7 @@
 
 ## Exact commands
 
-Install requirements first: `pip install -r requirements.txt` (Python 3.11, 3.12 or 3.14).
+Install requirements first: `pip install -r requirements.txt` (tested with Python 3.14 on a Mac).
 
 - **HerculeX mode (default `reader-v3`):**
   `python second_look.py herculex LEVEL_FOLDER --out OUT_DIR --pictures 5`
@@ -23,6 +23,10 @@ Install requirements first: `pip install -r requirements.txt` (Python 3.11, 3.12
   `python before_after.py LEVEL_FOLDER OUT_DIR/second-look.json OUT.png` (add `--place N` or `--narrow`)
 - **HerculeX viewer page (HerculeX mode only):**
   `python viewer_page.py LEVEL_FOLDER OUT_DIR/second-look.json OUTPUTS/website/sheets/NAME`
+
+Use a fresh output directory. Use `--replace` only for an unchanged run recorded in `run.json`. Never share that file by default. The version in the results JSON describes its schema.
+
+Keep the original square and share ranking unless the user asks for an experiment. The optional budget and shape controls are described in README.md. Treat missing checks as unavailable. Confirm image alignment independently.
 
 ## Accepted files and finding `--um`
 
@@ -49,6 +53,13 @@ Install requirements first: `pip install -r requirements.txt` (Python 3.11, 3.12
 | `No Reader v3 ... ink pictures found in this scan, so nothing was checked` | Run HerculeX's ink reader first so `piece-*-taught.png` and `piece-*.png` exist. |
 | `the folder for ... holds no ink pictures` | Run that ink reader in HerculeX first, or omit `--reader` to use `reader-v3`. |
 | `... and ... are different sizes` | Re-run or re-save the half-written piece in HerculeX so `-taught.png` and `.png` match. |
+| `... looks like a binary mask` | Pass the reader's confidence map from before any threshold. |
+| `This folder already holds Second Look results` | Choose a new `--out` folder, or add `--replace` if the user agrees to replace that run. |
+| `The results or other files here have no run.json` or `Unrecognized or changed results` | Choose a new `--out` folder. Do not delete the user's files. |
+| `This scan has HerculeX's plain ink pictures only` | Nothing to do. There is no Reader v3 sample filter to revisit. |
+| `alignment conflict: ...` | The two pictures record a different orientation or size. Check they show the same surface the same way up. |
+| `CT crop ... must have the same 2D shape` | Pass one flat CT picture on the exact pixel grid of `--prediction`. |
+| `--max-area-cm2 must be a finite positive number` | Pass a number above 0. |
 | `--um must be the size of one prediction pixel in microns` | Pass a positive number to `--um`. |
 | `other-side map ... and prediction ... must have the same shape` | Pass an `--other-side` map on the exact same pixel grid as `--prediction`. |
 | `cannot read x.tif, y.tif and z.tif in ...` | Point `--tifxyz` to a folder containing readable `x.tif`, `y.tif` and `z.tif`. |
@@ -62,5 +73,6 @@ Install requirements first: `pip install -r requirements.txt` (Python 3.11, 3.12
 
 ```sh
 python test_second_look.py
+python test_inputs.py
 HERCULEX=/path/to/herculex python test_second_look.py
 ```

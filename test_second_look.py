@@ -44,6 +44,9 @@ def share_again(level, r):
 
 def run(*args, fails=None):
     """Run a script. With `fails`, it must stop with a plain message holding those words, not a traceback."""
+    # Some tests reuse one temporary output folder on purpose.
+    if Path(args[0]).name == 'second_look.py' and '--out' in args and not fails:
+        args=(*args,'--replace')
     q = subprocess.run([sys.executable, *map(str, args)], capture_output=True, text=True)
     if fails is None: assert q.returncode == 0, q.stderr
     else: assert q.returncode and fails in q.stderr and 'Traceback' not in q.stderr, (args, q.stderr)
@@ -84,7 +87,8 @@ def captions(root):
         assert ('0.100' in text) == (near is not None and near < .1), (name, text)   # the threshold is only named when it was missed
         for wide in (1015 - 16, 2220 - 16):
             lines = before_after.wrap(text, font, wide); assert ' '.join(lines) == text and max(map(font.getlength, lines)) <= wide, (name, lines)
-        row = next(csv.DictReader(open(level / 'out/second-look.csv'))); assert (row['why'], row['warning'], float(row['here']), float(row['other']), float(row['scrambled']), row['mirrored'], row['upside_down'], row['written']) == (d['why'], d['warning'], d['here'], d['other'], d['scrambled'], str(d['mirrored']), str(d['upside_down']), d['written'])
+        if near is None: assert d['here'] is d['other'] is d['scrambled'] is None
+        row = next(csv.DictReader(open(level / 'out/second-look.csv'))); assert (row['why'], row['warning'], (float(row['here']) if row['here'] else None), (float(row['other']) if row['other'] else None), (float(row['scrambled']) if row['scrambled'] else None), row['mirrored'], row['upside_down'], row['written']) == (d['why'], d['warning'], d['here'], d['other'], d['scrambled'], str(d['mirrored']), str(d['upside_down']), d['written'])
         x, y, s = d['picture_x'], d['picture_y'], d['picture_side']; mine = ink[y:y + s, x:x + s]; mine = mine[::-1] if d['upside_down'] else mine; mine = mine[:, ::-1] if d['mirrored'] else mine
         assert (np.asarray(Image.open(level / 'out/place-01.png'))[100:100 + s, 100:100 + s] == mine[..., None]).all(), 'the close view changed the ink'
         for extra in ([], ['--narrow'], ['--place', 1]): run(HERE / 'before_after.py', level, level / 'out/second-look.json', level / 'ba.png', *extra); assert Image.open(level / 'ba.png').width == (1015 if '--narrow' in extra else 2220)
@@ -130,7 +134,10 @@ def readers(root):
     gone = sorted(new.rglob('*-taught.png'))[0]; gone.unlink()   # a reader may not have read every piece
     def go(out, *more):
         said = run(HERE / 'second_look.py', 'herculex', level, '--out', root / out, '--pictures', 1, *more)
-        return said, {f.name: f.read_bytes() for f in (root / out).iterdir()}
+        contents = {f.name: f.read_bytes() for f in (root / out).iterdir()}
+        info = json.loads(contents.pop('run.json'))
+        assert info.pop('time_utc').strip()
+        return said, (contents,info)
     plain, plain_files = go('plain'); assert go('named', '--reader', 'reader-v3') == (plain, plain_files), 'naming the default reader changed the output'
     said, _ = go('studio', '--reader', 'studio'); a, b = [json.loads((root / o / 'second-look.json').read_text()) for o in ('plain', 'studio')]
     assert b['normal'] == a['normal'] and b['summary']['reader'] == 'studio' and 'reader' not in a['summary'] and 'not tuned' in said and 'not tuned' not in plain
@@ -258,7 +265,7 @@ def tidy(root):
     run(HERE / 'before_after.py', level, root / 'none.json', root / 'b.png', fails='cannot read')
     (level / 'faces/level-0-studio').mkdir(); run(tool, 'herculex', level, '--out', root / 'x', '--reader', 'studio', fails='holds no ink pictures')
     first = sorted(keep)[0]; Image.fromarray(np.zeros((90, 90), np.uint8)).save(first); run(tool, 'herculex', level, '--out', root / 'x', fails='different sizes')
-    return 'warned places cannot crowd out the others, the CSV columns never change, mistakes stop with a plain message'
+    return 'warned places cannot crowd out the others, default CSV columns stay stable, mistakes stop with a plain message'
 
 
 def example(root):
@@ -309,13 +316,299 @@ def other_side(root):
     go(root / 'missing.tif', 'bad2', fails='cannot read')
     tifffile.imwrite(root / 'rgb.tif', np.zeros((450, 900, 3), np.uint8), photometric='minisblack')
     go(root / 'rgb.tif', 'bad3', fails='flat ink map')
-    return 'quiet, strong, exact 40 percent, wrong shape and missing file checked; order unchanged'
+    go(p_path, 'bad_same', fails='same file')
+    # Conflicting TIFF orientation metadata must be refused
+    tifffile.imwrite(root / 'orient1.tif', ink, extratags=[(274, 'H', 1, 1, False)])
+    tifffile.imwrite(root / 'orient2.tif', quiet, extratags=[(274, 'H', 1, 2, False)])
+    run(HERE / 'second_look.py', 'surface', '--prediction', root / 'orient1.tif', '--other-side', root / 'orient2.tif', '--tifxyz', tif, '--um', 50, '--out', root / 'bad_orient', fails='alignment conflict')
+    # A resolution without a unit makes no claim about size, so it is no conflict; two real sizes that differ are
+    sizes = lambda name, picture, dpi, unit: tifffile.imwrite(root / name, picture, resolution=(dpi, dpi), resolutionunit=unit)
+    pair = lambda out, **k: run(HERE / 'second_look.py', 'surface', '--prediction', root / 'r1.tif', '--other-side', root / 'r2.tif', '--tifxyz', tif, '--um', 50, '--out', root / out, **k)
+    sizes('r1.tif', ink, 1, 1); sizes('r2.tif', quiet, 72, 2); pair('unit_none')
+    sizes('r1.tif', ink, 254, 2); sizes('r2.tif', quiet, 100, 3); pair('unit_same')
+    sizes('r2.tif', quiet, 200, 3); pair('unit_bad', fails='alignment conflict')
+    # Partial overlap (>= 50% comparable, < 50% insufficient) and disjoint masks using float32 .npy NaN masks
+    fwd_f = (ink.astype(np.float32) / 255.0); fwd_f_path = root / 'fwd.npy'; np.save(fwd_f_path, fwd_f)
+    def go_npy(other_arr, out):
+        op = root / f'{out}.npy'; np.save(op, other_arr.astype(np.float32))
+        said = run(HERE / 'second_look.py', 'surface', '--prediction', fwd_f_path, '--other-side', op, '--tifxyz', tif, '--um', 50, '--out', root / out)
+        return said, json.loads((root / out / 'second-look.json').read_text()), list(csv.DictReader(open(root / out / 'second-look.csv')))
+    # Valid zero (full overlap)
+    said, d, rows = go_npy(np.zeros_like(fwd_f), 'valid_zero')
+    assert same_places(d) and all(r['other'] == 0.0 and r['comparable'] == 1.0 and 'could not check' not in r['warning'].lower() and 'unverified' in r['warning'].lower() and 'no scrambled check' in r['warning'].lower() for r in d['second_look'])
+    assert all(float(c['other']) == 0.0 and float(c['comparable']) == 1.0 for c in rows)
+    # Disjoint masks (0% overlap on place 1, 100% on place 2)
+    disj = np.zeros_like(fwd_f); disj[:, :450] = np.nan
+    said, d, rows = go_npy(disj, 'disjoint_left')
+    assert same_places(d) and d['second_look'][0]['other'] is None and rows[0]['other'] == '' and d['second_look'][0]['comparable'] == 0.0 and 'could not check' in d['second_look'][0]['warning'].lower()
+    assert d['second_look'][1]['other'] == 0.0 and d['second_look'][1]['comparable'] == 1.0
+    # Fully disjoint on whole map (left valid on front, right valid on back)
+    front_left = fwd_f.copy(); front_left[:, 450:] = np.nan; fl_path = root / 'front_left.npy'; np.save(fl_path, front_left)
+    back_right = np.zeros_like(fwd_f); back_right[:, :450] = np.nan; br_path = root / 'back_right.npy'; np.save(br_path, back_right)
+    said = run(HERE / 'second_look.py', 'surface', '--prediction', fl_path, '--other-side', br_path, '--tifxyz', tif, '--um', 50, '--out', root / 'all_disj')
+    d = json.loads((root / 'all_disj/second-look.json').read_text()); rows = list(csv.DictReader(open(root / 'all_disj/second-look.csv')))
+    assert d['summary']['other_side'] is None and d['summary']['other_side_comparable'] == 0.0 and 'not comparable' in said.lower()
+    assert d['second_look'][0]['other'] is None and rows[0]['other'] == '' and 'could not check' in d['second_look'][0]['warning'].lower()
+    # Partial overlap < 50% (only 100 of 400 cols in place 1 valid -> ~25% comparable -> could not check)
+    low_ov = np.zeros_like(fwd_f); low_ov[:, 100:450] = np.nan
+    _, d, rows = go_npy(low_ov, 'low_overlap')
+    assert same_places(d) and d['second_look'][0]['other'] is None and rows[0]['other'] == '' and 0 < d['second_look'][0]['comparable'] < 0.5 and 'could not check' in d['second_look'][0]['warning'].lower()
+    # Partial overlap >= 50% (300 of 400 cols in place 1 valid -> ~75% comparable, with bright ink only in shared region)
+    hi_ov = np.zeros_like(fwd_f); hi_ov[:, 300:450] = np.nan; hi_ov[100:200, 100:200] = 0.95
+    _, d, rows = go_npy(hi_ov, 'high_overlap')
+    assert same_places(d) and 0.5 <= d['second_look'][0]['comparable'] < 1.0 and d['second_look'][0]['other'] is not None and d['second_look'][0]['other'] > 0
+    assert 'partial reverse coverage' in d['second_look'][0]['warning'].lower() and 'which side' in d['second_look'][0]['warning'].lower()
+    # Whole-map shared-denominator test (Issue 1 regression): front > back on shared 60%, even if front diluted across unshared 40%
+    w60_front = np.zeros((450, 900), np.float32); w60_front[100:220, 100:220] = 0.95   # 14400 px in left shared 60%
+    w60_back = np.full((450, 900), np.nan, np.float32); w60_back[:, :540] = 0.0; w60_back[100:205, 100:205] = 0.95  # 11025 px in shared 60%
+    np.save(root / 'w60_f.npy', w60_front); np.save(root / 'w60_b.npy', w60_back)
+    said60 = run(HERE / 'second_look.py', 'surface', '--prediction', root / 'w60_f.npy', '--other-side', root / 'w60_b.npy', '--tifxyz', tif, '--um', 50, '--out', root / 'w60_out')
+    s60 = json.loads((root / 'w60_out/second-look.json').read_text())['summary']
+    assert s60['other_side_comparable'] == 0.6 and s60['this_side'] > s60['other_side'] and 'stronger overall' not in said60.lower()
+    # Whole-map < 50% overlap (33% shared): must report None for both this_side/other_side and never falsely claim stronger overall
+    w33_back = np.full((450, 900), np.nan, np.float32); w33_back[:, :300] = 0.0; w33_back[100:205, 100:205] = 0.95
+    np.save(root / 'w33_b.npy', w33_back)
+    said33 = run(HERE / 'second_look.py', 'surface', '--prediction', root / 'w60_f.npy', '--other-side', root / 'w33_b.npy', '--tifxyz', tif, '--um', 50, '--out', root / 'w33_out')
+    s33 = json.loads((root / 'w33_out/second-look.json').read_text())['summary']
+    assert s33['this_side'] is None and s33['other_side'] is None and 'not comparable' in said33.lower() and 'stronger overall' not in said33.lower()
+    return 'quiet, strong, exact 40 percent, partial overlap, disjoint masks, valid zero, shared-support whole-map, alignment conflicts and wrong shape checked; order unchanged'
+
+
+def shapes_and_display(root):
+    """Square, 20x10 horizontal strip, 10x10 small square, and auto fallback on narrow pieces/surfaces, across all display paths."""
+    level = root / 'narrow_scan/unwrapping/level/narrow/scan'; unit = level / 'faces/level-0/unit'; unit.mkdir(parents=True); (level / 'sheet').mkdir()
+    um = 0.05  # 50 um/px -> 20 mm = 400 px, 10 mm = 200 px
+    # Piece 1: narrow 28 mm x 13 mm (560 x 260 px), flipped both ways, strong ink in right half -> cannot fit 20x20, fits 20x10 strip!
+    h1, w1 = 260, 560
+    face1 = np.full((h1, w1), 95, np.uint8); ink1 = np.zeros((h1, w1), np.uint8)
+    ink1[80:170, 280:410] = 245
+    Image.fromarray(face1).save(unit / 'piece-0001.png'); Image.fromarray(ink1).save(unit / 'piece-0001-taught.png')
+    (unit / 'piece-0001-taught-side.json').write_text(json.dumps(dict(written='near', near=0.02, far=0.0, scrambled=0.0)))
+    # Piece 2: wide 25 mm x 25 mm (500 x 500 px), skipped, fits 20x20 square
+    h2, w2 = 500, 500
+    face2 = np.full((h2, w2), 95, np.uint8); ink2 = np.zeros((h2, w2), np.uint8)
+    ink2[120:200, 120:200] = 245
+    Image.fromarray(face2).save(unit / 'piece-0002.png'); Image.fromarray(ink2).save(unit / 'piece-0002-taught.png')
+    (unit / 'piece-0002-taught-side.json').write_text(json.dumps(dict(written='near', near=0.03, far=0.0, scrambled=0.0)))
+    pieces = [
+        dict(unit='unit', piece=1, group=0, area=h1 * w1 * um * um, x_mm=0., y_mm=0., width_mm=w1 * um, height_mm=h1 * um, um=um, stride=1, flip_rows=True, flip_cols=True),
+        dict(unit='unit', piece=2, group=1, area=h2 * w2 * um * um, x_mm=40., y_mm=0., width_mm=w2 * um, height_mm=h2 * um, um=um, stride=1, flip_rows=False, flip_cols=False),
+    ]
+    (level / 'sheet/layout.json').write_text(json.dumps(dict(pieces=pieces)))
+    # 1. Square only: finds only piece 2
+    run(HERE / 'second_look.py', 'herculex', level, '--out', root / 'sq', '--shape', 'square')
+    d_sq = json.loads((root / 'sq/second-look.json').read_text())['second_look']
+    assert {r['piece'] for r in d_sq} == {2}
+    # 2. Strip only: finds both piece 1 and piece 2 as 20x10 strips; exercise --pictures, before_after.py, viewer_page.py
+    run(HERE / 'second_look.py', 'herculex', level, '--out', root / 'strip', '--shape', 'strip', '--pictures', 2)
+    d_st = json.loads((root / 'strip/second-look.json').read_text())['second_look']
+    assert {r['piece'] for r in d_st} == {1, 2} and all(r['width_mm'] == 20 and r['height_mm'] == 10 and r['shape'] == 'strip' for r in d_st)
+    # Check close view crop dimensions and unedited flipped pixels for narrow piece 1
+    p1 = next(r for r in d_st if r['piece'] == 1)
+    idx1 = d_st.index(p1) + 1
+    im_close = np.asarray(Image.open(root / f'strip/place-{idx1:02d}.png'))
+    pad = round(5 * 1000 / p1['um']); pw, ph = p1['picture_w'], p1['picture_h']
+    assert im_close.shape[:2] == (ph + 2 * pad, 2 * (pw + 2 * pad)), im_close.shape
+    raw_crop = ink1[p1['picture_y']:p1['picture_y'] + ph, p1['picture_x']:p1['picture_x'] + pw]
+    if p1['upside_down']: raw_crop = raw_crop[::-1]
+    if p1['mirrored']: raw_crop = raw_crop[:, ::-1]
+    assert (im_close[pad:pad + ph, pad:pad + pw] == raw_crop[..., None]).all(), 'strip close view changed pixels or flip'
+    # Exercise before_after.py with rectangular strips
+    run(HERE / 'before_after.py', level, root / 'strip/second-look.json', root / 'ba_strip.png')
+    assert (root / 'ba_strip.png').exists()
+    # Exercise viewer_page.py with rectangular strips
+    sheets = root / 'website/sheets'; old = sheets / 'narrow'; old.mkdir(parents=True)
+    meta = dict(title='narrow', scan='level/narrow/scan', layers=[dict(path='sheet')], boxes=[])
+    (old / 'index.html').write_text('<script>\n        const M = ' + json.dumps(meta) + ',\n            TOP = 32,\n            END = 0;\n</script>\n')
+    run(HERE / 'viewer_page.py', level, root / 'strip/second-look.json', old)
+    html = (sheets / 'narrow-second-look/index.html').read_text()
+    vmeta = json.loads(html[html.find('const M = ') + 10:html.find(',\n            TOP = 32,')])
+    assert all(b['w'] == 20 and b['h'] == 10 for b in vmeta['boxes'])
+    # 3. Small square (10x10 mm): finds both
+    run(HERE / 'second_look.py', 'herculex', level, '--out', root / 'small', '--shape', 'small-square', '--pictures', 1)
+    d_sm = json.loads((root / 'small/second-look.json').read_text())['second_look']
+    assert {r['piece'] for r in d_sm} == {1, 2} and all(r['width_mm'] == 10 and r['height_mm'] == 10 and r['shape'] == 'small-square' for r in d_sm)
+    # 4. Auto shape: piece 2 gets 20x20 square, piece 1 gets 20x10 strip
+    run(HERE / 'second_look.py', 'herculex', level, '--out', root / 'auto', '--shape', 'auto', '--pictures', 2)
+    d_au = json.loads((root / 'auto/second-look.json').read_text())['second_look']
+    by_p = {r['piece']: r for r in d_au}
+    assert by_p[1]['shape'] == 'strip' and (by_p[1]['width_mm'], by_p[1]['height_mm']) == (20, 10)
+    assert by_p[2]['shape'] == 'square' and (by_p[2]['width_mm'], by_p[2]['height_mm']) == (20, 20)
+    # 5. Narrow surface mode (32 mm x 13 mm)
+    tif = root / 'ntif'; tif.mkdir(); yy, xx = np.mgrid[:26, :64]
+    for n, v in zip('xyz', (xx * 10. + 100, yy * 10. + 100, np.full((26, 64), 500.))): tifffile.imwrite(tif / f'{n}.tif', v.astype(np.float32))
+    sink = np.zeros((260, 640), np.uint8); sink[80:170, 220:350] = 240; sp = root / 'nsurf.tif'; tifffile.imwrite(sp, sink)
+    run(HERE / 'second_look.py', 'surface', '--prediction', sp, '--tifxyz', tif, '--um', 50, '--out', root / 'nsq', '--shape', 'square')
+    dn = json.loads((root / 'nsq/second-look.json').read_text()); assert dn['second_look'] == [] and dn['summary']['too_small'] == 1
+    run(HERE / 'second_look.py', 'surface', '--prediction', sp, '--tifxyz', tif, '--um', 50, '--out', root / 'nauto', '--shape', 'auto', '--pictures', 1)
+    ns = json.loads((root / 'nauto/second-look.json').read_text())['second_look']
+    assert len(ns) == 1 and ns[0]['shape'] == 'strip' and (ns[0]['width_mm'], ns[0]['height_mm']) == (20, 10)
+    return 'square, 20x10 strip, 10x10 small-square and auto fallback verified across close views, before_after and viewer_page'
+
+
+def pair_selection():
+    """Verify exact optimal pair selection against exhaustive search, greedy-blocking trap, unrelated pieces, area cap, ties, and large list speed."""
+    def brute_force(cands, views, taken=(), max_area=None):
+        elig = [c for c in cands if round(c['share'], 4) > 0 and (max_area is None or c['valid_area_cm2'] <= max_area + 1e-9) and all(not second_look.overlaps(t, c) for t in taken)]
+        if not elig: return []
+        sfn = lambda r: float(r['strong_interior_mm2'])
+        best_val = -1.0; best_key = None; best = []
+        for c in elig:
+            v = sfn(c); k = (second_look._tie_key(c),)
+            if v > best_val + 1e-12 or (abs(v - best_val) <= 1e-12 and (best_key is None or k > best_key)):
+                best_val, best_key, best = v, k, [c]
+        if views == 2:
+            for i in range(len(elig)):
+                for j in range(i + 1, len(elig)):
+                    a, b = elig[i], elig[j]
+                    if max_area is not None and a['valid_area_cm2'] + b['valid_area_cm2'] > max_area + 1e-9: continue
+                    if second_look.overlaps(a, b): continue
+                    if (sfn(b), second_look._tie_key(b)) > (sfn(a), second_look._tie_key(a)): a, b = b, a
+                    v = sfn(a) + sfn(b); k = (second_look._tie_key(a), second_look._tie_key(b))
+                    if v > best_val + 1e-12 or (abs(v - best_val) <= 1e-12 and (len(best) < 2 or k > best_key)):
+                        best_val, best_key, best = v, k, [a, b]
+        return [dict(r, x_mm=round(r['x_mm'], 2), y_mm=round(r['y_mm'], 2)) for r in best]
+    # 1. Explicit greedy-blocking trap: middle window (100) blocks left (80) and right (80)
+    trap = [
+        dict(share=0.10, strong_interior_mm2=100.0, valid_area_cm2=4.0, x_mm=15.0, y_mm=0.0, width_mm=20, height_mm=20, coord_frame='sheet', piece=1, unit='u', shape='square'),
+        dict(share=0.08, strong_interior_mm2=80.0, valid_area_cm2=4.0, x_mm=0.0, y_mm=0.0, width_mm=20, height_mm=20, coord_frame='sheet', piece=1, unit='u', shape='square'),
+        dict(share=0.08, strong_interior_mm2=80.0, valid_area_cm2=4.0, x_mm=30.0, y_mm=0.0, width_mm=20, height_mm=20, coord_frame='sheet', piece=1, unit='u', shape='square'),
+    ]
+    got = second_look.choose_views(trap, 2)
+    assert len(got) == 2 and {r['x_mm'] for r in got} == {0.0, 30.0}, f'greedy trap failed: {got}'
+    # 2. Unrelated pieces do NOT share an origin
+    unrel = [
+        dict(share=0.10, strong_interior_mm2=50.0, valid_area_cm2=4.0, x_mm=0.0, y_mm=0.0, width_mm=20, height_mm=20, coord_frame='piece-A', piece=1, unit='u1', shape='square'),
+        dict(share=0.09, strong_interior_mm2=45.0, valid_area_cm2=4.0, x_mm=0.0, y_mm=0.0, width_mm=20, height_mm=20, coord_frame='piece-B', piece=2, unit='u2', shape='square'),
+    ]
+    got_u = second_look.choose_views(unrel, 2)
+    assert len(got_u) == 2, 'unrelated pieces at (0,0) were falsely treated as overlapping'
+    # 3. Area cap allows fewer views when appropriate
+    assert len(second_look.choose_views(trap, 2, max_area_cm2=5.0)) == 1
+    assert second_look.choose_views(trap, 2, max_area_cm2=5.0)[0]['x_mm'] == 15.0
+    assert second_look.choose_views(trap, 2, max_area_cm2=2.0) == []
+    # 4. 50 random small cases verified against exhaustive brute-force search + shuffle determinism
+    rng = random.Random(42)
+    for trial in range(50):
+        cands = []
+        for k in range(rng.randint(3, 18)):
+            sh = rng.choice(['square', 'strip', 'small-square'])
+            w, h = (20, 20) if sh == 'square' else ((20, 10) if sh == 'strip' else (10, 10))
+            cands.append(dict(
+                share=round(rng.uniform(0.01, 0.2), 4),
+                strong_interior_mm2=round(rng.choice([10., 20., 30., rng.uniform(5., 80.)]), 3),
+                valid_area_cm2=round(w * h / 100.0 * rng.uniform(0.6, 1.0), 3),
+                x_mm=round(rng.uniform(0, 45), 2), y_mm=round(rng.uniform(0, 35), 2),
+                width_mm=w, height_mm=h,
+                coord_frame=rng.choice(['sheet', 'sheet', f'iso-{k % 3}']),
+                piece=k % 4, unit='u', shape=sh,
+            ))
+        taken = [cands[0]] if trial % 3 == 0 else []
+        cap = rng.choice([None, 3.5, 5.5, 8.0])
+        for v in (1, 2):
+            exp = brute_force(cands, v, taken=taken, max_area=cap)
+            act = second_look.choose_views(cands, v, taken=taken, max_area_cm2=cap)
+            assert act == exp, (trial, v, cap, act, exp)
+            shuf = list(cands); rng.shuffle(shuf)
+            assert second_look.choose_views(shuf, v, taken=taken, max_area_cm2=cap) == exp, 'tie-breaking not deterministic under shuffle'
+    # 5. Large list (5,000 candidates) bounded memory and fast
+    big = [dict(share=0.05, strong_interior_mm2=float(5000 - i), valid_area_cm2=4.0, x_mm=float((i % 100) * 5), y_mm=float((i // 100) * 5), width_mm=20, height_mm=20, coord_frame='sheet', piece=1, unit='u', shape='square') for i in range(5000)]
+    got_big = second_look.choose_views(big, 2, max_area_cm2=8.5)
+    assert len(got_big) == 2 and not second_look.overlaps(got_big[0], got_big[1])
+    return '50 exhaustive-verified cases, greedy-blocking trap, unrelated origins, area cap, deterministic ties, and 5,000-item scale checked'
+
+
+def checks_and_combined(root):
+    """Per-location provenance (reverse reading, aligned CT crack check, scrambled depth) and combined --views/--max-area-cm2/--shape."""
+    # Surface mode with --other-side, --ct-crop, --views 2, --shape auto
+    tif = root / 'ct_grid'; tif.mkdir(parents=True); yy, xx = np.mgrid[:45, :90]
+    for n, v in zip('xyz', (xx * 10. + 100, yy * 10. + 100, np.full((45, 90), 500.))): tifffile.imwrite(tif / f'{n}.tif', v.astype(np.float32))
+    ink = np.zeros((450, 900), np.float32); ink[100:200, 100:200] = 0.95; ink[100:190, 600:690] = 0.95
+    other = np.zeros_like(ink); other[:, :450] = np.nan   # missing on left, valid quiet on right
+    ct = np.full((450, 900), 180, np.uint8); ct[100:200, 100:200] = 0   # synthetic crack/void on left place
+    np.save(root / 'ink.npy', ink); np.save(root / 'other.npy', other); tifffile.imwrite(root / 'ct.tif', ct)
+    run(HERE / 'second_look.py', 'surface', '--prediction', root / 'ink.npy', '--other-side', root / 'other.npy', '--ct-crop', root / 'ct.tif', '--tifxyz', tif, '--um', 50, '--views', '2', '--max-area-cm2', '8.5', '--out', root / 'surf_out')
+    d = json.loads((root / 'surf_out/second-look.json').read_text())
+    assert d['summary']['selection_mode'] == 'views-2' and len(d['second_look']) == 2
+    by_side = {('left' if r['x_mm'] < 20 else 'right'): r for r in d['second_look']}
+    assert by_side['left']['checks']['reverse_reading']['status'] == 'could_not_check'
+    assert by_side['right']['checks']['reverse_reading']['status'] == 'checked'
+    assert by_side['left']['checks']['crack_check']['status'] == 'checked' and by_side['left']['checks']['crack_check']['void_fraction'] > 0.05
+    assert by_side['right']['checks']['crack_check']['status'] == 'checked' and by_side['right']['checks']['crack_check']['void_fraction'] == 0.0
+    assert by_side['left']['checks']['scrambled_depth']['status'] == 'not_checked'
+    # HerculeX mode with --views 2 --checks: piece-wide samples cannot clear a location, warnings never erase writing
+    run(HERE / 'made_up_demo.py', root / 'mu'); level = root / 'mu/unwrapping/level/made-up/scan'
+    run(HERE / 'second_look.py', 'herculex', level, '--out', root / 'hx_out', '--views', '2', '--shape', 'auto', '--max-area-cm2', '8.5', '--checks')
+    dh = json.loads((root / 'hx_out/second-look.json').read_text())
+    assert len(dh['second_look']) == 2 and dh['normal']  # normal list preserved
+    for r in dh['second_look']:
+        assert r['checks']['reverse_reading']['status'] == 'piece_sample_only'
+        assert 'cannot clear this location' in r['checks']['reverse_reading']['detail']
+        assert r['checks']['crack_check']['status'] == 'not_checked'
+        assert r['checks']['scrambled_depth']['status'] == 'piece_sample_only'
+    return 'per-location checks (reverse, aligned CT crack, scrambled) and combined --views/--max-area-cm2 verified'
+
+
+def budget_enforcement(root):
+    """Cumulative --max-area-cm2 enforcement across area-only, --views 1/2, all shapes, mixed sizes, exact boundaries, both modes, and invalid budgets."""
+    # Surface mode with 2 distinct 20x20 squares (~3.9800 cm^2 each)
+    tif = root / 'bgrid'; tif.mkdir(parents=True); yy, xx = np.mgrid[:45, :90]
+    for n, v in zip('xyz', (xx * 10. + 100, yy * 10. + 100, np.full((45, 90), 500.))): tifffile.imwrite(tif / f'{n}.tif', v.astype(np.float32))
+    ink = np.zeros((450, 900), np.uint8); ink[100:200, 100:200] = 240; ink[100:180, 600:680] = 240
+    sp = root / 'b_ink.tif'; tifffile.imwrite(sp, ink)
+    def run_s(out, *extra, fails=None):
+        run(HERE / 'second_look.py', 'surface', '--prediction', sp, '--tifxyz', tif, '--um', 50, '--out', root / out, *extra, fails=fails)
+        return None if fails else json.loads((root / out / 'second-look.json').read_text())
+    # Area limit alone (4.2 cm^2): must pick at most 1 square (<= 4.2), NOT 7.96 cm^2
+    d1 = run_s('s_cap42', '--max-area-cm2', '4.2')
+    assert len(d1['second_look']) == 1 and d1['summary']['selected_area_cm2'] <= 4.2 and abs(d1['summary']['selected_area_cm2'] + d1['summary']['unused_area_cm2'] - 4.2) < 1e-3
+    # Exact boundary: exact valid area is 399*399*(0.05^2/100) = 3.980025 cm^2 (rounds to 3.9800)
+    # Passing 3.9800 must NOT allow 3.980025 (no rounding excess); passing 3.980025 fits 1 window; 3.980024 fits 0!
+    d_round_down = run_s('s_round_down', '--max-area-cm2', '3.9800')
+    assert len(d_round_down['second_look']) == 0 and d_round_down['summary']['selected_area_cm2'] == 0.0
+    d_eq = run_s('s_exact', '--max-area-cm2', '3.980025')
+    assert len(d_eq['second_look']) == 1 and d_eq['summary']['selected_area_cm2'] <= 3.980025 + 1e-12
+    d_under = run_s('s_under', '--max-area-cm2', '3.980024')
+    assert len(d_under['second_look']) == 0 and d_under['summary']['selected_area_cm2'] == 0.0
+    # Strip & small-square & auto under area-only and --views 1/2
+    for sh in ('square', 'strip', 'small-square', 'auto'):
+        for mode_args in (['--max-area-cm2', '4.2'], ['--views', '1', '--max-area-cm2', '4.2'], ['--views', '2', '--max-area-cm2', '4.2']):
+            d = run_s(f's_{sh}_{len(mode_args)}_{mode_args[1]}', '--shape', sh, *mode_args)
+            tot = sum(r['valid_area_cm2'] for r in d['second_look'])
+            assert tot <= 4.2 + 1e-12 and d['summary']['selected_area_cm2'] <= 4.2 + 1e-12, (sh, mode_args, tot)
+    # Invalid & non-finite budgets refused cleanly
+    for bad in ('0', '-2.5', 'nan', 'inf', '-inf'):
+        run_s(f'bad_{bad}', f'--max-area-cm2={bad}', fails='finite positive')
+    # HerculeX mode with mixed eligible sizes (auto: one 20x20 square ~3.98 cm^2 + one 20x10 strip ~2.00 cm^2)
+    level = root / 'bhx/unwrapping/level/bhx/scan'; unit = level / 'faces/level-0/unit'; unit.mkdir(parents=True); (level / 'sheet').mkdir()
+    um = 0.05
+    # Piece 1: narrow 28x13 mm -> 20x10 strip (~2.00 cm^2)
+    f1 = np.full((260, 560), 95, np.uint8); i1 = np.zeros((260, 560), np.uint8); i1[80:170, 280:410] = 245
+    Image.fromarray(f1).save(unit / 'piece-0001.png'); Image.fromarray(i1).save(unit / 'piece-0001-taught.png')
+    (unit / 'piece-0001-taught-side.json').write_text(json.dumps(dict(written='near', near=0.02, far=0.0, scrambled=0.0)))
+    # Piece 2: wide 25x25 mm -> 20x20 square (~3.98 cm^2)
+    f2 = np.full((500, 500), 95, np.uint8); i2 = np.zeros((500, 500), np.uint8); i2[120:200, 120:200] = 245
+    Image.fromarray(f2).save(unit / 'piece-0002.png'); Image.fromarray(i2).save(unit / 'piece-0002-taught.png')
+    (unit / 'piece-0002-taught-side.json').write_text(json.dumps(dict(written='near', near=0.02, far=0.0, scrambled=0.0)))
+    (level / 'sheet/layout.json').write_text(json.dumps(dict(pieces=[
+        dict(unit='unit', piece=1, group=0, area=364., x_mm=0., y_mm=0., width_mm=28., height_mm=13., um=um, stride=1, flip_rows=False, flip_cols=False),
+        dict(unit='unit', piece=2, group=1, area=625., x_mm=40., y_mm=0., width_mm=25., height_mm=25., um=um, stride=1, flip_rows=False, flip_cols=False),
+    ])))
+    # Cap 6.2 cm^2 fits BOTH (3.98 + 2.00 = 5.98 <= 6.2); cap 5.0 cm^2 fits only ONE; cap 1.0 cm^2 fits ZERO
+    for cap, expect_max in ((6.2, 2), (5.0, 1), (1.0, 0)):
+        for extra in (['--shape', 'auto', '--max-area-cm2', str(cap)], ['--shape', 'auto', '--views', '2', '--max-area-cm2', str(cap)]):
+            out = root / f'hx_{cap}_{len(extra)}'
+            run(HERE / 'second_look.py', 'herculex', level, '--out', out, *extra)
+            dh = json.loads((out / 'second-look.json').read_text())
+            tot = sum(r['valid_area_cm2'] for r in dh['second_look'])
+            assert len(dh['second_look']) <= expect_max and tot <= cap + 1e-12 and dh['summary']['selected_area_cm2'] <= cap + 1e-12
+    return 'cumulative --max-area-cm2 verified (area-only, views 1/2, all shapes, mixed sizes, exact boundary, both modes, non-finite refused)'
 
 
 def main():
     binary = os.environ.get('HERCULEX'); same = checked = 0
     with tempfile.TemporaryDirectory() as t:
-        t = Path(t); print(f'ok: {sides()} side records'); print(f'ok: {captions(t / "captions")} captions'); print('ok: %d ways of saving a surface ink map, %d unclear ones refused' % surfaces(t / 'surface')); print('ok:', example(t / 'example')); print(f'ok: another reader, {readers(t / "readers")} extra places from its ink, normal list unchanged'); print('ok:', pages(t / 'pages', binary)); print('ok:', left_out(t / 'left')); print('ok:', arrays(t / 'arrays')); print('ok:', other_side(t / 'other')); print('ok:', tidy(t / 'tidy'))
+        t = Path(t); print(f'ok: {sides()} side records'); print(f'ok: {captions(t / "captions")} captions'); print('ok: %d ways of saving a surface ink map, %d unclear ones refused' % surfaces(t / 'surface')); print('ok:', example(t / 'example')); print(f'ok: another reader, {readers(t / "readers")} extra places from its ink, normal list unchanged'); print('ok:', pages(t / 'pages', binary)); print('ok:', left_out(t / 'left')); print('ok:', arrays(t / 'arrays')); print('ok:', other_side(t / 'other')); print('ok:', shapes_and_display(t / 'shapes')); print('ok:', pair_selection()); print('ok:', checks_and_combined(t / 'checks')); print('ok:', budget_enforcement(t / 'budget')); print('ok:', tidy(t / 'tidy'))
     with tempfile.TemporaryDirectory() as t:
         for seed in range(12):
             root = Path(t) / str(seed); level = scan(root, seed); before = {p: p.read_bytes() for p in level.rglob('*') if p.is_file()}

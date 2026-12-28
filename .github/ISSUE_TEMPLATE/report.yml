@@ -12,6 +12,16 @@ body:
       placeholder: "herculex with Reader v3, or surface with the reader you used"
     validations:
       required: true
+  - type: textarea
+    id: prior_choice
+    attributes:
+      label: Before you opened our places, where would you have looked next, or would you have stopped?
+      description: Describe your approach in general terms. Omit locations and unpublished material.
+  - type: input
+    id: tool_version
+    attributes:
+      label: Second Look version
+      description: Use the version from run.json. Keep the file private because it names the scan.
   - type: input
     id: summary
     attributes:

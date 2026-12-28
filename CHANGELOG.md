@@ -1,12 +1,12 @@
-# Change history
+# Second Look for HerculeX
 
-## v0.1.0 (December 27, 2026)
+## v0.1.0 | First release
 
-- First public release.
-- Rebuilds HerculeX's normal suggestion list first and unchanged, then lists extra places on left-out pieces with the reason each piece was skipped and any warning.
-- Supports `--reader` to check left-out pieces using saved `reader-pu-bhand` or `studio` ink pictures.
-- Adds surface mode for flat TIFF and `.npy` ink maps on `tifxyz` surfaces.
-- In surface mode, `--other-side FILE` compares each place with an ink map read from the opposite direction, and warns when the other side is more than 40 percent of this side. Tested only on made-up maps.
-- Adds `--pictures` close views, `before_after.py` comparison pictures, and `viewer_page.py` to open extra places in HerculeX's viewer.
-- Includes the packaged PHerc. 846B example and `made_up_demo.py` to test without scroll data.
-- Includes `AGENTS.md`, instructions for AI coding helpers.
+Second Look suggests places to read on pieces left out of a finished HerculeX scan. It keeps the normal suggestions first and can use the saved results without a new ink run.
+
+- Inspect each extra place with an upright close-up, coordinates, the reason the piece was skipped and any warnings.
+- Use saved Reader v3, Reader-PU or Studio pictures, or supply a TIFF or NumPy ink map on a tifxyz surface.
+- Compare registered opposite-direction maps on shared valid pixels. Missing measurements stay distinct from measured zeroes.
+- Try optional window shapes, view and area limits, and diagnostic checks. The default search uses square windows.
+- Export CSV, JSON and pictures, with a separate run record and safeguards against overwriting earlier results.
+- Reproduce the selected PHerc. 846B example, try a generated scan or open places in the HerculeX viewer.
