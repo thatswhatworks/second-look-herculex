@@ -3,66 +3,381 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Where would you look? A one-minute Second Look example</title>
-<meta name="description" content="A real piece of PHerc. 846B that offered no place to look. Choose where you would inspect, then see what Second Look suggested.">
-<meta property="og:title" content="Where would you look?">
-<meta property="og:description" content="A real piece of a Herculaneum scroll that offered no place to look. Choose a spot, then compare.">
+<title>Second Look for HerculeX: more places to read on unwrapped Herculaneum papyrus</title>
+<meta name="description" content="A CPU-only tool that suggests more places to read on unwrapped Herculaneum papyrus, from ink pictures that are already saved. Works with HerculeX or any tifxyz surface.">
+<meta property="og:title" content="Second Look for HerculeX">
+<meta property="og:description" content="More places to read on unwrapped Herculaneum papyrus, from ink pictures you already have.">
 <meta property="og:image" content="https://raw.githubusercontent.com/thatswhatworks/second-look-herculex/main/.github/social-preview.jpg">
 <style>
-  :root { color-scheme: light dark; --mine: #37a7ff; --tool: #ff9600; }
-  body { font: 1.05rem/1.6 system-ui, sans-serif; max-width: 44rem; margin: 0 auto; padding: 1.5rem 1rem 4rem; }
-  h1, h2 { line-height: 1.2; text-wrap: balance; }
-  h2 { margin-top: 2.5rem; }
-  .piece { position: relative; line-height: 0; border-radius: 4px; overflow: hidden; background: #000; }
-  .piece img { width: 100%; height: auto; }
+  /* ---- Brand world: near-black ground, soft ivory, amber inspection square,
+         terracotta secondary, silver X-ray linework. Sampled from the owl artwork.
+         The interactive example below keeps its own filed colours and behaviour. ---- */
+  :root {
+    color-scheme: dark;
+    --mine: #37a7ff;            /* interaction: your square (unchanged) */
+    --tool: #ff9600;            /* interaction: Second Look's square (unchanged) */
+    --ground: #0a0a0b;          /* near-black page */
+    --panel: #141417;           /* raised panel */
+    --panel-2: #1b1b1f;
+    --ink: #e8e2d6;             /* soft ivory body */
+    --ink-bright: #fdf6ea;      /* headings / emphasis */
+    --ink-dim: #a79f91;         /* muted, warm */
+    --amber: #f2a100;           /* the inspection square: brand = mechanism */
+    --amber-soft: #ffc24d;
+    --terracotta: #c76a39;      /* secondary accent */
+    --papyrus: #d6a979;         /* warm scroll tone */
+    --silver: #c7cbd1;          /* X-ray linework */
+    --hair: rgba(199,203,209,.16);
+    --serif: "Iowan Old Style", "Palatino Linotype", Palatino, "Book Antiqua", Georgia, "Times New Roman", serif;
+    --sans: system-ui, -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    --mono: ui-monospace, "SF Mono", SFMono-Regular, Menlo, Consolas, monospace;
+  }
+  * { box-sizing: border-box; }
+  html { scroll-behavior: smooth; }
+  body {
+    margin: 0;
+    background: var(--ground);
+    color: var(--ink);
+    font: 1.0625rem/1.65 var(--sans);
+    -webkit-font-smoothing: antialiased;
+    text-rendering: optimizeLegibility;
+    overflow-wrap: break-word;
+  }
+  .wrap { max-width: 46rem; margin: 0 auto; padding: 0 1.25rem; }
+  section { padding: clamp(3.25rem, 8vw, 6rem) 0; }
+  h1, h2, h3 { font-family: var(--serif); font-weight: 600; line-height: 1.12; text-wrap: balance; color: var(--ink-bright); letter-spacing: -.015em; }
+  h2 { font-size: clamp(1.7rem, 4.2vw, 2.5rem); margin: 0 0 1.1rem; }
+  h3 { font-size: 1.2rem; letter-spacing: 0; margin: 0 0 .4rem; }
+  p { margin: 0 0 1.1rem; }
+  a { color: var(--amber); text-underline-offset: .18em; text-decoration-thickness: 1px; }
+  a:hover { color: var(--amber-soft); }
+  strong { color: var(--ink-bright); font-weight: 600; }
+  .lead { font-size: clamp(1.1rem, 2.3vw, 1.3rem); line-height: 1.55; color: var(--ink); }
+  .dim { color: var(--ink-dim); }
+
+  /* --- amber inspection-square motif --- */
+  .sq { display: inline-block; width: .62em; height: .62em; border: 2px solid var(--amber); vertical-align: .02em; }
+  .sq--t { border-color: var(--terracotta); }
+  .wrap > h2 { position: relative; padding-bottom: .55rem; }
+  .wrap > h2::after { content: ""; position: absolute; left: 0; bottom: 0; width: 2.5rem; height: 2px; background: var(--amber); }
+  .rule { position: relative; border: 0; height: 1px; background: var(--hair); max-width: 46rem; margin: 0 auto; }
+  .rule::after { content: ""; position: absolute; left: 50%; top: 50%; width: 9px; height: 9px; transform: translate(-50%, -50%) rotate(0deg); background: var(--ground); border: 2px solid var(--amber); }
+
+  /* --- buttons --- */
+  .actions { display: flex; flex-wrap: wrap; gap: .75rem 1rem; align-items: center; margin-top: 1.6rem; }
+  .btn {
+    display: inline-flex; align-items: center; gap: .55rem;
+    font: 600 1rem/1 var(--sans); min-height: 2.9rem; padding: .7rem 1.2rem;
+    border-radius: 3px; border: 1px solid transparent; cursor: pointer; text-decoration: none;
+    transition: transform .14s ease, background-color .14s ease, border-color .14s ease, color .14s ease;
+  }
+  .btn--primary { background: var(--amber); color: #120c00; border-color: var(--amber); }
+  .btn--primary:hover { background: var(--amber-soft); color: #120c00; transform: translateY(-1px); }
+  .btn--primary::before { content: ""; width: .8em; height: .8em; border: 2px solid #120c00; display: inline-block; }
+  .btn--ghost { background: transparent; color: var(--ink-bright); border-color: rgba(199,203,209,.35); }
+  .btn--ghost:hover { border-color: var(--amber); color: var(--amber-soft); transform: translateY(-1px); }
+  .textlink { color: var(--ink); font-weight: 600; text-decoration: none; border-bottom: 1px solid var(--hair); padding-bottom: 1px; }
+  .textlink:hover { color: var(--amber-soft); border-color: var(--amber); }
+
+  /* --- hero --- */
+  .hero { background: #000; border-bottom: 1px solid var(--hair); }
+  .hero__banner { display: block; width: 100%; }
+  .hero__banner img { display: block; width: 100%; height: auto; }
+  .hero__body { padding: clamp(2.25rem, 5vw, 3.5rem) 0 clamp(2.75rem, 6vw, 4rem); background: var(--ground); }
+  h1 { font-size: clamp(2.5rem, 7.2vw, 4.25rem); margin: 0 0 1rem; letter-spacing: -.025em; }
+  .hero__kicker { font: 600 .82rem/1 var(--sans); letter-spacing: .14em; text-transform: uppercase; color: var(--amber); display: inline-flex; align-items: center; gap: .5rem; margin-bottom: 1.1rem; }
+
+  /* --- the interactive example: filed behaviour, kept exactly, restyled surround --- */
+  .try { background: var(--ground); }
   #ink[tabindex] { cursor: crosshair; touch-action: manipulation; }
   #ink:focus-visible { outline: 3px solid var(--mine); outline-offset: 2px; }
+  button:focus-visible, a:focus-visible, [tabindex]:focus-visible { outline: 3px solid var(--mine); outline-offset: 2px; }
+  .piece { position: relative; line-height: 0; border-radius: 4px; overflow: hidden; background: #000; border: 1px solid var(--hair); }
+  .piece img { width: 100%; height: auto; }
   .box { position: absolute; width: 47.57%; height: 48.09%; box-sizing: border-box; border: 3px solid var(--mine); pointer-events: none; }
   .tool { border-color: var(--tool); border-style: dashed; left: 23.61%; top: 0; }
   #after > p > .key { border-style: dashed; }
-  .row { display: flex; flex-wrap: wrap; gap: .75rem; margin: 1rem 0; }
-  button { font: inherit; padding: .6rem 1rem; min-height: 2.75rem; border-radius: 6px; border: 1px solid currentColor; background: transparent; color: inherit; cursor: pointer; }
-  button:focus-visible, a:focus-visible { outline: 3px solid var(--mine); outline-offset: 2px; }
+  .row { display: flex; flex-wrap: wrap; gap: .75rem; margin: 1.1rem 0; }
+  .row button {
+    font: 600 1rem/1 var(--sans); padding: .7rem 1.15rem; min-height: 2.9rem; border-radius: 3px;
+    border: 1px solid rgba(199,203,209,.35); background: transparent; color: var(--ink-bright); cursor: pointer;
+    transition: border-color .14s ease, color .14s ease, transform .14s ease;
+  }
+  #show { background: var(--amber); color: #120c00; border-color: var(--amber); }
+  #show:hover { background: var(--amber-soft); transform: translateY(-1px); }
+  #again:hover { border-color: var(--amber); color: var(--amber-soft); }
   .key { display: inline-block; width: .9em; height: .9em; border: 3px solid; vertical-align: -.1em; margin-right: .3em; }
-  small { opacity: .8; }
+  #after { margin-top: 1.5rem; }
+  small { color: var(--ink-dim); }
   [hidden] { display: none !important; }
+
+  /* --- scoreboard (visualises the filed 91% / 32% numbers) --- */
+  .score { display: grid; gap: 1rem; margin: 1.4rem 0 1.6rem; }
+  .score__row { display: grid; grid-template-columns: 1fr; gap: .35rem; }
+  .score__top { display: flex; align-items: baseline; gap: .6rem; }
+  .score__num { font: 600 2rem/1 var(--serif); letter-spacing: -.02em; }
+  .score__num--amber { color: var(--amber); }
+  .score__num--muted { color: var(--papyrus); }
+  .score__label { color: var(--ink-dim); font-size: .95rem; }
+  .score__bar { height: 8px; border-radius: 5px; background: rgba(199,203,209,.12); overflow: hidden; }
+  .score__bar > span { display: block; height: 100%; border-radius: 5px; }
+  .score__bar > .fill-amber { background: var(--amber); }
+  .score__bar > .fill-muted { background: var(--papyrus); }
+
+  /* --- steps --- */
+  .steps { display: grid; gap: 1.25rem; counter-reset: step; }
+  .step { position: relative; display: grid; grid-template-columns: auto 1fr; gap: 1rem 1.1rem; padding-bottom: 1.25rem; border-bottom: 1px solid var(--hair); }
+  .step:last-child { border-bottom: 0; padding-bottom: 0; }
+  .step__mark { width: 2.4rem; height: 2.4rem; display: grid; place-items: center; border: 2px solid var(--amber); color: var(--amber); font: 600 1.05rem/1 var(--serif); border-radius: 2px; }
+  .step h3 { margin-top: .35rem; }
+  .step p { margin: 0; color: var(--ink); }
+  @media (min-width: 48rem) {
+    .steps { grid-template-columns: repeat(3, 1fr); gap: 1.75rem; }
+    .step { grid-template-columns: 1fr; border-bottom: 0; padding-bottom: 0; }
+    .step::after { content: ""; position: absolute; top: 1.2rem; left: calc(2.4rem + .8rem); right: -1.75rem; height: 2px; background: var(--hair); }
+    .step:last-child::after { display: none; }
+  }
+
+  /* --- limits trust panel --- */
+  .limits { background: var(--panel); border-top: 1px solid var(--hair); border-bottom: 1px solid var(--hair); }
+  .limit-grid { display: grid; gap: 1.5rem; }
+  @media (min-width: 48rem) { .limit-grid { grid-template-columns: repeat(3, 1fr); gap: 2rem; } }
+  .limit h3 { color: var(--amber); display: flex; align-items: center; gap: .5rem; font-family: var(--sans); font-size: .82rem; letter-spacing: .12em; text-transform: uppercase; }
+  .limit ul { margin: .6rem 0 0; padding: 0; list-style: none; }
+  .limit li { position: relative; padding-left: 1.2rem; margin-bottom: .7rem; color: var(--ink); }
+  .limit li::before { content: ""; position: absolute; left: 0; top: .5em; width: .55em; height: .55em; border: 2px solid var(--terracotta); }
+  .callout { margin-top: 2rem; padding: 1.3rem 1.4rem; border: 1px solid var(--hair); border-radius: 4px; background: var(--ground); display: grid; grid-template-columns: auto 1fr; gap: 1.1rem; align-items: start; }
+  .callout .sq { margin-top: .5rem; width: 1rem; height: 1rem; border-width: 2px; flex: none; }
+  .callout p { margin: 0; color: var(--ink-bright); font-size: 1.08rem; }
+
+  /* --- code blocks --- */
+  pre { background: var(--panel); border: 1px solid var(--hair); border-radius: 6px; padding: 1.1rem 1.15rem; white-space: pre-wrap; overflow-wrap: anywhere; font: .9rem/1.6 var(--mono); color: var(--ink); margin: .6rem 0 1.4rem; }
+  code { font-family: var(--mono); }
+  .code-label { font-size: .95rem; color: var(--ink-dim); margin-bottom: .2rem; }
+
+  /* --- works-on list --- */
+  dl.works { display: grid; gap: 1.1rem; margin: 1rem 0 0; }
+  dl.works dt { font-weight: 600; color: var(--ink-bright); display: flex; align-items: center; gap: .5rem; }
+  dl.works dd { margin: .25rem 0 0; color: var(--ink-dim); }
+
+  /* --- ending / footer --- */
+  .ending { background: var(--ground); }
+  .ending .cards { display: grid; gap: .9rem; margin-top: 1.6rem; }
+  @media (min-width: 40rem) { .ending .cards { grid-template-columns: 1fr 1fr; } }
+  .endlink { display: flex; align-items: center; justify-content: space-between; gap: .7rem; padding: 1rem 1.15rem; border: 1px solid var(--hair); border-radius: 5px; color: var(--ink-bright); text-decoration: none; background: var(--panel); transition: border-color .14s ease, transform .14s ease; }
+  .endlink:hover { border-color: var(--amber); color: var(--amber-soft); transform: translateY(-1px); }
+  .endlink .arr { flex: none; color: var(--ink-dim); transition: color .14s ease, transform .14s ease; }
+  .endlink:hover .arr { color: var(--amber); transform: translateX(3px); }
+  footer { border-top: 1px solid var(--hair); background: var(--ground); padding: 2.5rem 0 3.5rem; }
+  footer p { font-size: .92rem; line-height: 1.6; color: var(--ink-dim); }
+  footer a { color: var(--papyrus); }
+  footer a:hover { color: var(--amber-soft); }
+
+  /* --- motion: one authored moment (the amber square snapping in). reduced-motion safe --- */
+  @media (prefers-reduced-motion: no-preference) {
+    /* one authored moment: the amber square snaps in when Second Look's pick is revealed */
+    #tool:not([hidden]) { animation: sqSnap .5s cubic-bezier(.17,.84,.26,1) both; }
+  }
+  @keyframes sqSnap { from { opacity: 0; transform: scale(1.18); } to { opacity: 1; transform: scale(1); } }
+  @media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }
 </style>
 </head>
 <body>
-<main>
-<h1>Where would you look?</h1>
-<p>This is piece 4504 of PHerc. 846B, a Herculaneum scroll that was traced and flattened by computer from an X-ray scan. White marks show where the model predicts ink. Some may be false alarms.</p>
-<p>HerculeX's own list offered <strong>no place to look</strong> on this piece. Across the two small squares HerculeX checked, the model flagged an average of only 2.5% of the area as likely ink. HerculeX requires at least 10%.</p>
-<p id="ask"><strong>Pick the 20 mm square you would open first.</strong> Click or tap the picture. On a keyboard, focus the picture, press Enter to start in the centre and use the arrow keys to move.</p>
-<p id="locked" hidden>Choose “Start again” below the picture to make another pick.</p>
-<div class="piece" id="ink" role="button" tabindex="0" aria-label="Choose a square on the ink map of piece 4504" aria-describedby="ask">
-  <img src="846B-piece-4504-ink.jpg" width="1000" height="989" alt="Ink map of piece 4504. Bright marks are scattered across the whole piece, densest in the upper half.">
-  <div class="box" id="mine" hidden></div>
-  <div class="box tool" id="tool" hidden></div>
-</div>
-<div class="row"><button id="show" type="button">Show what Second Look suggested</button><button id="again" type="button" hidden>Start again</button></div>
-<div id="after" hidden>
-  <p><span id="mykey"><span class="key" style="border-color:var(--mine)"></span>Your square. </span><span class="key" style="border-color:var(--tool)"></span>Second Look's square.</p>
-  <h2 tabindex="-1" id="res">What happened there</h2>
-  <p>Letters had already been published on this scroll. Second Look's square covered 91% of the area inside the boxes marking groups of letters on this piece. The boxes include bare papyrus between letters. You can pick anywhere, but Second Look compared 25 positions on a grid. Its pick covered the most. The average of the 25 was 32%.</p>
-  <p><strong>Why that is not proof.</strong> This is the better of the two pieces that could be scored. On the other, piece 4383, the square covered 61% and the average was 39%. Both were chosen because they are near known writing. The letter areas were drawn on a picture made with the same ink model. On a different scroll, PHerc. 306B, the first suggestion covered 23% of the published letter box, below the 28% average. No new letters are claimed.</p>
-  <p>This page cannot score your square. The published letter marks have no stated reuse terms, so they are not included here. The demo does not save or send your choice.</p>
-  <h2>The same square on the papyrus</h2>
-  <div class="piece">
-    <img src="846B-piece-4504-papyrus.jpg" width="1000" height="989" loading="lazy" alt="Grey papyrus surface of piece 4504. A dark gap lies inside the suggested square, near its lower right. No letters are clearly visible in this view.">
-    <div class="box tool"></div>
+
+<!-- 1. HERO -->
+<header class="hero">
+  <a class="hero__banner" href="#try" aria-label="Second Look for HerculeX. Jump to the example.">
+    <picture>
+      <source srcset="second-look-banner.webp" type="image/webp">
+      <img src="second-look-banner.jpg" width="2000" height="667" alt="Second Look for HerculeX. An owl drawn in fine silver X-ray lines with rolled papyrus scrolls for eyes, the right one framed in an amber square. The words Second Look, for HerculeX, and the line Fresh eyes on ancient ink.">
+    </picture>
+  </a>
+  <div class="hero__body">
+    <div class="wrap">
+      <span class="hero__kicker"><span class="sq"></span> A companion to HerculeX</span>
+      <h1>Scan once. Look twice.</h1>
+      <p class="lead">Second Look for HerculeX helps Vesuvius Challenge researchers find more places to inspect on the Herculaneum scrolls. It uses the ink maps from your finished scan. No GPU or new ink detection run required. A suggested place is a suggestion to look, not confirmed text.</p>
+      <div class="actions">
+        <a class="btn btn--primary" href="#try">Try it on a real piece</a>
+        <a class="btn btn--ghost" href="https://github.com/thatswhatworks/second-look-herculex/releases/tag/v0.1.0">Download v0.1.0</a>
+        <a class="textlink" href="https://github.com/thatswhatworks/second-look-herculex">View on GitHub</a>
+      </div>
+    </div>
   </div>
-  <h2>Have a finished run of your own?</h2>
-  <p>Second Look needs no graphics card, and it keeps your own list first. This packaged example of 11 pieces took about 4 seconds on an Apple M4 Max. A whole scroll will take longer, and I have not timed one.</p>
-  <ul>
-    <li><a href="https://github.com/thatswhatworks/second-look-herculex#use-it-on-your-own-herculex-scan">Use it on a HerculeX scan</a></li>
-    <li><a href="https://github.com/thatswhatworks/second-look-herculex#use-it-on-an-ink-sdk-run">Use it on an ink-sdk run</a></li>
-    <li><a href="https://github.com/thatswhatworks/second-look-herculex/issues/new?template=report.yml">Tell me what happened, good or bad</a></li>
-  </ul>
-</div>
-<noscript><p>This page needs JavaScript to show the squares. <a href="https://github.com/thatswhatworks/second-look-herculex#what-one-real-scan-showed">See the finished picture instead.</a></p></noscript>
-<p><small>Scroll pictures: made from volume 20250804142305 of PHerc. 846B, Vesuvius Challenge, <a href="https://creativecommons.org/licenses/by-nc/4.0/">CC BY-NC 4.0</a>, traced, flattened, read for ink with Reader v3 (Domenico Russo) in HerculeX (Adam Betka), turned upright and resized. Second Look is by Matthew Gonzalez and is not an official HerculeX release. <a href="https://github.com/thatswhatworks/second-look-herculex/blob/main/THIRD-PARTY.md">Full credits and licences.</a> <a href="https://github.com/thatswhatworks/second-look-herculex#evidence">All evidence and limits.</a></small></p>
-</main>
+</header>
+
+<!-- 2. HOOK + INTERACTION (filed behaviour kept exactly) -->
+<section class="try" id="try">
+  <div class="wrap">
+    <h2>HerculeX finished and offered nowhere to look on this piece.</h2>
+    <p>This is piece 4504 of PHerc. 846B, a Herculaneum scroll that was traced and flattened by computer from an X-ray scan. White marks show where the model predicts ink. Some may be false alarms.</p>
+    <p>HerculeX's own list offered <strong>no place to look</strong> on this piece. Across the two small squares HerculeX checked, the model flagged an average of only 2.5% of the area as likely ink. HerculeX requires at least 10%.</p>
+    <p id="ask"><strong>Pick the 20 mm square you would open first.</strong> Click or tap the picture. On a keyboard, focus the picture, press Enter to start in the centre and use the arrow keys to move.</p>
+    <p id="locked" hidden>Choose “Start again” below the picture to make another pick.</p>
+    <div class="piece" id="ink" role="button" tabindex="0" aria-label="Choose a square on the ink map of piece 4504" aria-describedby="ask">
+      <img src="846B-piece-4504-ink.jpg" width="1000" height="989" alt="Ink map of piece 4504. Bright marks are scattered across the whole piece, densest in the upper half.">
+      <div class="box" id="mine" hidden></div>
+      <div class="box tool" id="tool" hidden></div>
+    </div>
+    <div class="row"><button id="show" type="button">Show what Second Look suggested</button><button id="again" type="button" hidden>Start again</button></div>
+    <div id="after" hidden>
+      <p><span id="mykey"><span class="key" style="border-color:var(--mine)"></span>Your square. </span><span class="key" style="border-color:var(--tool)"></span>Second Look's square.</p>
+      <h2 tabindex="-1" id="res">What happened there</h2>
+      <div class="score" aria-hidden="true">
+        <div class="score__row">
+          <div class="score__top"><span class="score__num score__num--amber">91%</span><span class="score__label">Second Look's square, share of the marked letter area</span></div>
+          <div class="score__bar"><span class="fill-amber" style="width:91%"></span></div>
+        </div>
+        <div class="score__row">
+          <div class="score__top"><span class="score__num score__num--muted">32%</span><span class="score__label">Average of the 25 grid positions compared</span></div>
+          <div class="score__bar"><span class="fill-muted" style="width:32%"></span></div>
+        </div>
+      </div>
+      <p>Letters had already been published on this scroll. Second Look's square covered 91% of the area inside the boxes marking groups of letters on this piece. The boxes include bare papyrus between letters. You can pick anywhere, but Second Look compared 25 positions on a grid. Its pick covered the most. The average of the 25 was 32%.</p>
+      <p><strong>Why that is not proof.</strong> This is the better of the two pieces that could be scored. On the other, piece 4383, the square covered 61% and the average was 39%. Both were chosen because they are near known writing. The letter areas were drawn on a picture made with the same ink model. On a different scroll, PHerc. 306B, the first suggestion covered 23% of the published letter box, below the 28% average. No new letters are claimed.</p>
+      <p>This page cannot score your square. The published letter marks have no stated reuse terms, so they are not included here. The demo does not save or send your choice.</p>
+      <h2>The same square on the papyrus</h2>
+      <div class="piece">
+        <img src="846B-piece-4504-papyrus.jpg" width="1000" height="989" loading="lazy" alt="Grey papyrus surface of piece 4504. A dark gap lies inside the suggested square, near its lower right. No letters are clearly visible in this view.">
+        <div class="box tool"></div>
+      </div>
+    </div>
+    <noscript><p>This page needs JavaScript to show the squares. <a href="https://github.com/thatswhatworks/second-look-herculex#what-one-real-scan-showed">See the finished picture instead.</a></p></noscript>
+  </div>
+</section>
+
+<hr class="rule">
+
+<!-- 3. HOW IT WORKS -->
+<section>
+  <div class="wrap">
+    <h2>How it works</h2>
+    <p class="dim">Three steps, no new scan and no graphics card.</p>
+    <div class="steps">
+      <div class="step">
+        <div class="step__mark">1</div>
+        <div>
+          <h3>Finish a HerculeX scan</h3>
+          <p>Run your HerculeX scan to the end, the way you normally would. Nothing new to set up.</p>
+        </div>
+      </div>
+      <div class="step">
+        <div class="step__mark">2</div>
+        <div>
+          <h3>Second Look reads them</h3>
+          <p>It uses the ink maps from your finished scan. No GPU or new ink detection run required.</p>
+        </div>
+      </div>
+      <div class="step">
+        <div class="step__mark">3</div>
+        <div>
+          <h3>Extra places appear</h3>
+          <p>HerculeX's own list stays first and unchanged. Extra places follow from pieces its sample check left out, each with a reason and any warning.</p>
+        </div>
+      </div>
+    </div>
+    <p style="margin-top:1.8rem">Your original suggestions stay first and unchanged. Each additional entry includes coordinates, explains why the piece was set aside and lists any warnings. This packaged example of 11 pieces took about 4 seconds on an Apple M4 Max. A whole scroll will take longer, and I have not timed one.</p>
+  </div>
+</section>
+
+<!-- 4. HONEST LIMITS -->
+<section class="limits">
+  <div class="wrap">
+    <h2>What is proven, and what is not</h2>
+    <p class="dim" style="margin-bottom:2rem">The limits are the point, not the fine print. Here is exactly how far one real scan goes.</p>
+    <div class="limit-grid">
+      <div class="limit">
+        <h3><span class="sq"></span> How much is tested</h3>
+        <ul>
+          <li>One real HerculeX scan so far.</li>
+          <li>The one real-data test on a plain surface, PHerc. 306B, missed.</li>
+        </ul>
+      </div>
+      <div class="limit">
+        <h3><span class="sq"></span> What it does not claim</h3>
+        <ul>
+          <li>A suggested place is a suggestion to look, not confirmed text.</li>
+          <li>No new letters are claimed.</li>
+        </ul>
+      </div>
+      <div class="limit">
+        <h3><span class="sq"></span> What it cannot do</h3>
+        <ul>
+          <li>It does not unwrap scrolls, run ink detection or read letters.</li>
+          <li>It skips pieces under 10 mm on either side, and by default needs about 20 mm.</li>
+        </ul>
+      </div>
+    </div>
+    <div class="callout"><span class="sq" aria-hidden="true"></span>
+      <p>On 11 pieces of PHerc. 846B, chosen because they are near known writing, HerculeX's own list was empty and Second Look gave four places. Two of the four led back to published letters. This is one selected example. It does not show how often this happens, and no new letters are claimed.</p>
+    </div>
+  </div>
+</section>
+
+<!-- 5. RUN IT -->
+<section>
+  <div class="wrap">
+    <h2>Run it on your own data</h2>
+
+    <h3 style="margin-top:1.4rem">What it works on</h3>
+    <dl class="works">
+      <dt><span class="sq sq--t"></span> A finished HerculeX scan</dt>
+      <dd>HerculeX's own list stays first and unchanged. Extra places follow from pieces its sample check left out, each with a reason and any warning.</dd>
+      <dt><span class="sq sq--t"></span> Any tifxyz surface with one flat ink map</dt>
+      <dd>A TIFF or NumPy ink prediction, the surface's x, y and z files and the pixel size. HerculeX is not needed.</dd>
+    </dl>
+
+    <h3 style="margin-top:2rem">Or try the example yourself</h3>
+    <p class="code-label">One command on macOS or Linux, with Python 3.10 or newer:</p>
+    <pre><code>git clone https://github.com/thatswhatworks/second-look-herculex &amp;&amp; cd second-look-herculex &amp;&amp; python3 -m venv .venv &amp;&amp; ./.venv/bin/pip install -r requirements.txt &amp;&amp; ./.venv/bin/python second_look.py herculex example/PHerc0846B --out try --pictures 4</code></pre>
+
+    <h3 style="margin-top:2rem">Run it with your AI agent</h3>
+    <p class="code-label">Paste this into a coding agent that can run commands and fill in the one line about your data.</p>
+    <pre><code>Run Second Look (https://github.com/thatswhatworks/second-look-herculex) on my own data.
+My data is EITHER a finished HerculeX scan folder (.../unwrapping/level/SCROLL/SCAN)
+OR an ink map (TIFF or .npy), its tifxyz surface folder and the microns per ink-map pixel.
+Mine is: &lt;PASTE FOLDER OR FILES HERE&gt;
+
+Clone the repository, read its AGENTS.md, make a virtual environment, install
+requirements.txt, and run the matching command with --pictures 5 and a new --out folder.
+
+Do not change my input folders. Do not upload or post anything. Do not open the result
+pictures or spreadsheet, and never put positions, coordinates, letters or words from my
+data in your reply. A suggested place is only a place to look, never confirmed text.
+
+Reply with the results folder and one line I can share: mode, ink reader, and only the two
+counts the run printed first (normal list N places, second look N more), or the error
+message with folder names removed.</code></pre>
+
+    <div class="actions">
+      <a class="btn btn--ghost" href="https://github.com/thatswhatworks/second-look-herculex#use-it-on-your-own-herculex-scan">Use it on a HerculeX scan</a>
+      <a class="btn btn--ghost" href="https://github.com/thatswhatworks/second-look-herculex#use-it-on-an-ink-sdk-run">Use it on an ink-sdk run</a>
+    </div>
+  </div>
+</section>
+
+<hr class="rule">
+
+<!-- 6. ENDING -->
+<section class="ending">
+  <div class="wrap">
+    <h2>Take a closer look</h2>
+    <div class="cards">
+      <a class="endlink" href="https://github.com/thatswhatworks/second-look-herculex/releases/tag/v0.1.0">Download v0.1.0 <span class="arr" aria-hidden="true">&rarr;</span></a>
+      <a class="endlink" href="https://github.com/thatswhatworks/second-look-herculex#readme">Documentation <span class="arr" aria-hidden="true">&rarr;</span></a>
+      <a class="endlink" href="https://github.com/thatswhatworks/second-look-herculex#evidence">Evidence &amp; limits <span class="arr" aria-hidden="true">&rarr;</span></a>
+      <a class="endlink" href="https://github.com/thatswhatworks/second-look-herculex/issues/new?template=report.yml">Report what happened, good or bad <span class="arr" aria-hidden="true">&rarr;</span></a>
+    </div>
+  </div>
+</section>
+
+<footer>
+  <div class="wrap">
+    <p>Second Look is by Matthew Gonzalez. It is an independent companion to <a href="https://github.com/adambetka2/HerculeX">HerculeX</a> by Adam Betka, not an official HerculeX release. Code under the MIT License.</p>
+    <p>Scroll pictures: made from volume 20250804142305 of PHerc. 846B, Vesuvius Challenge, <a href="https://creativecommons.org/licenses/by-nc/4.0/">CC BY-NC 4.0</a>, traced, flattened, read for ink with Reader v3 (Domenico Russo) in HerculeX (Adam Betka), turned upright and resized. Second Look is by Matthew Gonzalez and is not an official HerculeX release. <a href="https://github.com/thatswhatworks/second-look-herculex/blob/main/THIRD-PARTY.md">Full credits and licences.</a> <a href="https://github.com/thatswhatworks/second-look-herculex#evidence">All evidence and limits.</a></p>
+  </div>
+</footer>
+
 <script>
   const $ = id => document.getElementById(id), ink = $('ink'), mine = $('mine'), W = 47.57, H = 48.09;
   let picked = false;
