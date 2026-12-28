@@ -57,6 +57,10 @@ its internals:
   filed copy. Only plain framing (headlines, step labels, button and link text, the
   kicker) was added. Add no new scientific claim. The prize entry is already filed.
 
+Two layout additions sit outside the picker's own rules and script: on short windows the
+two pictures shrink (same shape, same square positions), and after the reveal the page
+scrolls only if the picture, key and result heading are not all on screen.
+
 ## Type
 
 - Headings: a system serif stack (`"Iowan Old Style", "Palatino Linotype", Palatino,

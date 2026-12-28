@@ -87,6 +87,12 @@
   h1 { font-size: clamp(2.5rem, 7.2vw, 4.25rem); margin: 0 0 1rem; letter-spacing: -.025em; }
   .hero__kicker { font: 600 .82rem/1 var(--sans); letter-spacing: .14em; text-transform: uppercase; color: var(--amber); display: inline-flex; align-items: center; gap: .5rem; margin-bottom: 1.1rem; }
 
+  /* shorter laptops: smaller owl banner and tighter top spacing so the main button is visible */
+  @media (min-width: 48rem) {
+    .hero__banner img { max-width: max(30rem, 120vh); margin: 0 auto; }
+    .hero__body { padding-top: clamp(1.25rem, 3vh, 3.5rem); }
+  }
+
   /* --- the interactive example: filed behaviour, kept exactly, restyled surround --- */
   .try { background: var(--ground); }
   #ink[tabindex] { cursor: crosshair; touch-action: manipulation; }
@@ -94,6 +100,8 @@
   button:focus-visible, a:focus-visible, [tabindex]:focus-visible { outline: 3px solid var(--mine); outline-offset: 2px; }
   .piece { position: relative; line-height: 0; border-radius: 4px; overflow: hidden; background: #000; border: 1px solid var(--hair); }
   .piece img { width: 100%; height: auto; }
+  /* short windows: shrink the two pictures (shape and square positions unchanged) so the comparison fits */
+  .try .piece { max-width: max(16rem, calc((100vh - 12.5rem) * 1.011)); margin-inline: auto; }
   .box { position: absolute; width: 47.57%; height: 48.09%; box-sizing: border-box; border: 3px solid var(--mine); pointer-events: none; }
   .tool { border-color: var(--tool); border-style: dashed; left: 23.61%; top: 0; }
   #after > p > .key { border-style: dashed; }
@@ -113,6 +121,7 @@
 
   /* --- scoreboard (visualises the filed 91% / 32% numbers) --- */
   .score { display: grid; gap: 1rem; margin: 1.4rem 0 1.6rem; }
+  .score p { margin: 0; }
   .score__row { display: grid; grid-template-columns: 1fr; gap: .35rem; }
   .score__top { display: flex; align-items: baseline; gap: .6rem; }
   .score__num { font: 600 2rem/1 var(--serif); letter-spacing: -.02em; }
@@ -133,7 +142,7 @@
   .step p { margin: 0; color: var(--ink); }
   @media (min-width: 48rem) {
     .steps { grid-template-columns: repeat(3, 1fr); gap: 1.75rem; }
-    .step { grid-template-columns: 1fr; border-bottom: 0; padding-bottom: 0; }
+    .step { grid-template-columns: 1fr; align-content: start; border-bottom: 0; padding-bottom: 0; }
     .step::after { content: ""; position: absolute; top: 1.2rem; left: calc(2.4rem + .8rem); right: -1.75rem; height: 2px; background: var(--hair); }
     .step:last-child::after { display: none; }
   }
@@ -154,6 +163,10 @@
   pre { background: var(--panel); border: 1px solid var(--hair); border-radius: 6px; padding: 1.1rem 1.15rem; white-space: pre-wrap; overflow-wrap: anywhere; font: .9rem/1.6 var(--mono); color: var(--ink); margin: .6rem 0 1.4rem; }
   code { font-family: var(--mono); }
   .code-label { font-size: .95rem; color: var(--ink-dim); margin-bottom: .2rem; }
+
+  .copy { display: flex; flex-wrap: wrap; align-items: center; gap: .75rem; margin: -.8rem 0 1.4rem; }
+  .copy button { min-height: 2.75rem; font-size: .92rem; }
+  .copy span { font-size: .92rem; color: var(--ink-dim); }
 
   /* --- works-on list --- */
   dl.works { display: grid; gap: 1.1rem; margin: 1rem 0 0; }
@@ -209,7 +222,7 @@
 <!-- 2. HOOK + INTERACTION (filed behaviour kept exactly) -->
 <section class="try" id="try">
   <div class="wrap">
-    <h2>HerculeX finished and offered nowhere to look on this piece.</h2>
+    <h2>Where would you look?</h2>
     <p>This is piece 4504 of PHerc. 846B, a Herculaneum scroll that was traced and flattened by computer from an X-ray scan. White marks show where the model predicts ink. Some may be false alarms.</p>
     <p>HerculeX's own list offered <strong>no place to look</strong> on this piece. Across the two small squares HerculeX checked, the model flagged an average of only 2.5% of the area as likely ink. HerculeX requires at least 10%.</p>
     <p id="ask"><strong>Pick the 20 mm square you would open first.</strong> Click or tap the picture. On a keyboard, focus the picture, press Enter to start in the centre and use the arrow keys to move.</p>
@@ -224,6 +237,7 @@
       <p><span id="mykey"><span class="key" style="border-color:var(--mine)"></span>Your square. </span><span class="key" style="border-color:var(--tool)"></span>Second Look's square.</p>
       <h2 tabindex="-1" id="res">What happened there</h2>
       <div class="score" aria-hidden="true">
+        <p>These bars compare Second Look’s pick with the average of the grid positions. Your square isn’t scored.</p>
         <div class="score__row">
           <div class="score__top"><span class="score__num score__num--amber">91%</span><span class="score__label">Second Look's square, share of the marked letter area</span></div>
           <div class="score__bar"><span class="fill-amber" style="width:91%"></span></div>
@@ -264,7 +278,7 @@
       <div class="step">
         <div class="step__mark">2</div>
         <div>
-          <h3>Second Look reads them</h3>
+          <h3>Check the saved ink maps</h3>
           <p>It uses the ink maps from your finished scan. No GPU or new ink detection run required.</p>
         </div>
       </div>
@@ -330,6 +344,7 @@
     <h3 style="margin-top:2rem">Or try the example yourself</h3>
     <p class="code-label">One command on macOS or Linux, with Python 3.10 or newer:</p>
     <pre><code>git clone https://github.com/thatswhatworks/second-look-herculex &amp;&amp; cd second-look-herculex &amp;&amp; python3 -m venv .venv &amp;&amp; ./.venv/bin/pip install -r requirements.txt &amp;&amp; ./.venv/bin/python second_look.py herculex example/PHerc0846B --out try --pictures 4</code></pre>
+    <p class="copy" hidden><button class="btn btn--ghost" type="button">Copy command</button><span role="status"></span></p>
 
     <h3 style="margin-top:2rem">Run it with your AI agent</h3>
     <p class="code-label">Paste this into a coding agent that can run commands and fill in the one line about your data.</p>
@@ -348,6 +363,7 @@ data in your reply. A suggested place is only a place to look, never confirmed t
 Reply with the results folder and one line I can share: mode, ink reader, and only the two
 counts the run printed first (normal list N places, second look N more), or the error
 message with folder names removed.</code></pre>
+    <p class="copy" hidden><button class="btn btn--ghost" type="button">Copy prompt</button><span role="status"></span></p>
 
     <div class="actions">
       <a class="btn btn--ghost" href="https://github.com/thatswhatworks/second-look-herculex#use-it-on-your-own-herculex-scan">Use it on a HerculeX scan</a>
@@ -413,6 +429,23 @@ message with folder names removed.</code></pre>
     $('tool').hidden = $('after').hidden = $('again').hidden = mine.hidden = true;
     $('show').hidden = picked = false; ink.focus();
   });
+</script>
+<script>
+  // Page extras, kept apart from the example's own script above.
+  // After the reveal, scroll only if the picture, key and result heading are not all on screen.
+  $('show').addEventListener('click', () => {
+    const top = ink.getBoundingClientRect().top, bottom = $('res').getBoundingClientRect().bottom;
+    if (top < 0 || bottom > innerHeight) scrollBy(0, top - 8);
+  });
+  if (navigator.clipboard) for (const row of document.querySelectorAll('.copy')) {
+    row.hidden = false;
+    const said = row.lastElementChild;
+    row.firstElementChild.addEventListener('click', () => {
+      navigator.clipboard.writeText(row.previousElementSibling.textContent).then(
+        () => { said.textContent = 'Copied'; },
+        () => { said.textContent = 'Could not copy. Select the text instead.'; });
+    });
+  }
 </script>
 </body>
 </html>
