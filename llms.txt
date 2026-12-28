@@ -7,7 +7,7 @@ Who it is for: researchers and Vesuvius Challenge entrants who already have Herc
 Two modes:
 
 - `herculex`: input is a finished scan folder (`.../unwrapping/level/SCROLL/SCAN`). HerculeX's own list stays first and unchanged; extra places from pieces its sample check left out follow, each with a reason and any warning.
-- `surface`: input is one flat ink map (TIFF or `.npy`), its `tifxyz` folder (`x.tif`, `y.tif`, `z.tif`) and the microns per pixel. HerculeX is not needed.
+- `surface`: input is one flat ink map (TIFF or `.npy`), its `tifxyz` folder (`x.tif`, `y.tif`, `z.tif`) and the microns per pixel. HerculeX is not needed. For an ink-sdk run, give `probability.npy`, and `probability_reverse.npy` as `--other-side` when it exists. Check the receipt first, as the README explains.
 
 Output: `second-look.json`, `second-look.csv`, close-up pictures and a run record, written to a new folder. The input is not changed.
 

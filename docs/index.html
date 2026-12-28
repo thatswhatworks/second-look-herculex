@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Where would you look? A one-minute Second Look example</title>
+<meta name="description" content="A real piece of PHerc. 846B that offered no place to look. Choose where you would inspect, then see what Second Look suggested.">
+<meta property="og:title" content="Where would you look?">
+<meta property="og:description" content="A real piece of a Herculaneum scroll that offered no place to look. Choose a spot, then compare.">
+<meta property="og:image" content="https://raw.githubusercontent.com/thatswhatworks/second-look-herculex/main/.github/social-preview.jpg">
+<style>
+  :root { color-scheme: light dark; --mine: #37a7ff; --tool: #ff9600; }
+  body { font: 1.05rem/1.6 system-ui, sans-serif; max-width: 44rem; margin: 0 auto; padding: 1.5rem 1rem 4rem; }
+  h1, h2 { line-height: 1.2; text-wrap: balance; }
+  h2 { margin-top: 2.5rem; }
+  .piece { position: relative; line-height: 0; border-radius: 4px; overflow: hidden; background: #000; }
+  .piece img { width: 100%; height: auto; }
+  #ink { cursor: crosshair; touch-action: manipulation; }
+  .box { position: absolute; width: 47.57%; height: 48.09%; box-sizing: border-box; border: 3px solid var(--mine); pointer-events: none; }
+  .tool { border-color: var(--tool); left: 23.61%; top: 0; }
+  .row { display: flex; flex-wrap: wrap; gap: .75rem; margin: 1rem 0; }
+  button { font: inherit; padding: .6rem 1rem; min-height: 2.75rem; border-radius: 6px; border: 1px solid currentColor; background: transparent; color: inherit; cursor: pointer; }
+  button:focus-visible, a:focus-visible { outline: 3px solid var(--mine); outline-offset: 2px; }
+  .key { display: inline-block; width: .9em; height: .9em; border: 3px solid; vertical-align: -.1em; margin-right: .3em; }
+  small { opacity: .8; }
+  [hidden] { display: none !important; }
+</style>
+</head>
+<body>
+<main>
+<h1>Where would you look?</h1>
+<p>This is piece 4504 of PHerc. 846B, a Herculaneum scroll that was traced and flattened by computer from an X-ray scan. White marks are where an ink model thinks it sees ink. Some are ink. Some are not.</p>
+<p>HerculeX's own list offered <strong>no place to look</strong> on this piece. Its two small sample squares were quiet.</p>
+<p id="ask"><strong>Pick the 20 mm square you would open first.</strong> Click or tap the picture.</p>
+<div class="piece" id="ink">
+  <img src="846B-piece-4504-ink.jpg" width="1000" height="989" alt="Ink map of piece 4504. Bright marks are scattered across the whole piece, densest in the upper half.">
+  <div class="box" id="mine" hidden></div>
+  <div class="box tool" id="tool" hidden></div>
+</div>
+<div class="row"><button id="show" type="button">Show what Second Look suggested</button><button id="again" type="button" hidden>Start again</button></div>
+<div id="after" hidden>
+  <p><span id="mykey"><span class="key" style="border-color:var(--mine)"></span>Your square. </span><span class="key" style="border-color:var(--tool)"></span>Second Look's square.</p>
+  <h2 tabindex="-1" id="res">What happened there</h2>
+  <p>Letters had already been published on this scroll. Second Look's square held 91% of the marked letter area on this piece, the most of 25 squares it could have chosen. An average square held 32%.</p>
+  <p><strong>Why that is not proof.</strong> This is the better of the two pieces that could be scored. On the other, piece 4383, the square held 61% and an average square 39%. Both were chosen because they are near known writing. The letter areas were drawn on a picture made with the same ink model. On a different scroll, PHerc. 306B, the first suggestion missed. No new letters are claimed.</p>
+  <p>This page cannot score your square. The published letter marks have no stated reuse terms, so they are not included here. Nothing you click is saved or sent.</p>
+  <h2>The same square on the papyrus</h2>
+  <div class="piece">
+    <img src="846B-piece-4504-papyrus.jpg" width="1000" height="989" loading="lazy" alt="The papyrus surface of piece 4504, a woven grey sheet with a hole inside the suggested square. No writing is visible to the eye.">
+    <div class="box tool"></div>
+  </div>
+  <h2>Have a finished run of your own?</h2>
+  <p>Second Look needs no graphics card, and it keeps your own list first. This packaged example of 11 pieces took about 4 seconds on an Apple M4 Max. A whole scroll will take longer, and I have not timed one.</p>
+  <ul>
+    <li><a href="https://github.com/thatswhatworks/second-look-herculex#use-it-on-your-own-herculex-scan">Use it on a HerculeX scan</a></li>
+    <li><a href="https://github.com/thatswhatworks/second-look-herculex#use-it-on-an-ink-sdk-run">Use it on an ink-sdk run</a></li>
+    <li><a href="https://github.com/thatswhatworks/second-look-herculex/issues/new?template=report.yml">Tell me what happened, good or bad</a></li>
+  </ul>
+</div>
+<noscript><p>This page needs JavaScript to show the squares. <a href="https://github.com/thatswhatworks/second-look-herculex#what-one-real-scan-showed">See the finished picture instead.</a></p></noscript>
+<p><small>Scroll pictures: made from volume 20250804142305 of PHerc. 846B, Vesuvius Challenge, <a href="https://creativecommons.org/licenses/by-nc/4.0/">CC BY-NC 4.0</a>, traced, flattened, read for ink with Reader v3 (Domenico Russo) in HerculeX (Adam Betka), turned upright and resized. Second Look is by Matthew Gonzalez and is not an official HerculeX release. <a href="https://github.com/thatswhatworks/second-look-herculex/blob/main/THIRD-PARTY.md">Full credits and licences.</a> <a href="https://github.com/thatswhatworks/second-look-herculex#evidence">All evidence and limits.</a></small></p>
+</main>
+<script>
+  const $ = id => document.getElementById(id), ink = $('ink'), mine = $('mine'), W = 47.57, H = 48.09;
+  let picked = false;
+  ink.addEventListener('click', e => {
+    if (!$('tool').hidden) return;
+    const r = ink.getBoundingClientRect(), at = (v, size) => Math.min(100 - size, Math.max(0, v * 100 - size / 2));
+    mine.style.left = at((e.clientX - r.left) / r.width, W) + '%';
+    mine.style.top = at((e.clientY - r.top) / r.height, H) + '%';
+    mine.hidden = false; picked = true;
+  });
+  $('show').addEventListener('click', () => {
+    $('tool').hidden = $('after').hidden = $('again').hidden = false;
+    $('show').hidden = true; $('mykey').hidden = !picked; $('res').focus({ preventScroll: true });
+  });
+  $('again').addEventListener('click', () => {
+    $('tool').hidden = $('after').hidden = $('again').hidden = mine.hidden = true;
+    $('show').hidden = picked = false; $('show').focus({ preventScroll: true });
+  });
+</script>
+</body>
+</html>

@@ -6,6 +6,8 @@ Second Look for HerculeX helps Vesuvius Challenge researchers find more places t
 
 Your original suggestions stay first and unchanged. Each additional entry includes coordinates, explains why the piece was set aside and lists any warnings.
 
+**[See one real result](#what-one-real-scan-showed) · [Run the example in Google Colab](https://colab.research.google.com/github/thatswhatworks/second-look-herculex/blob/main/demo.ipynb) · [Use it on your HerculeX scan](#use-it-on-your-own-herculex-scan) · [Use it on an ink-sdk run](#use-it-on-an-ink-sdk-run)**
+
 ---
 
 ## Run it with your AI agent
@@ -25,8 +27,9 @@ Do not change my input folders. Do not upload or post anything. Do not open the 
 pictures or spreadsheet, and never put positions, coordinates, letters or words from my
 data in your reply. A suggested place is only a place to look, never confirmed text.
 
-Reply with the results folder and one line I can share: mode, ink reader, and the first
-line the run printed (counts only), or the error message with folder names removed.
+Reply with the results folder and one line I can share: mode, ink reader, and only the two
+counts the run printed first (normal list N places, second look N more), or the error
+message with folder names removed.
 ```
 
 **Or run the packaged example yourself**, on macOS or Linux:
@@ -315,19 +318,55 @@ python second_look.py surface --prediction prediction.tif --tifxyz surface_folde
 ```
 
 - **Prediction:** one flat TIFF or `.npy` file, rows by columns, higher means more ink. Use uint8 (0 to 255), uint16 (0 to 65535) or decimal values from 0 to 1. In a `.npy` file, NaN means off the papyrus. Strong ink means about 0.71 of full scale.
-- **Surface:** `x.tif`, `y.tif` and `z.tif` covering the same area in the same orientation. Missing points are 0 or less.
+- **Surface:** `x.tif`, `y.tif` and `z.tif` covering the same area in the same orientation. Missing points are 0 or less. The surface grid can be coarser than the ink map, as long as height divided by width agrees within 1%.
 - **`--um`:** the size of one prediction pixel in microns. The printed width and height in mm should match your surface.
 - **Refused with a clear message:** several layers or channels, a black-and-white mask, whether saved as whole numbers or decimals (a map that is zero everywhere is accepted as quiet), decimals outside 0 to 1, NaN in a TIFF, signed numbers, or a different shape from the surface. Second Look never guesses a scale.
 
-**With ink-sdk:** give `probability.npy`, not `preview.tif`, which is only for looking at. If ink-sdk also saved `probability_primary.npy`, its main map was not the forward one, so run Second Look on both and compare. I have tested `.npy` files I made myself, not a file written by ink-sdk.
+### Use it on an ink-sdk run
 
-**Check both sides.** If you ran your ink reader in both directions on the same surface, pass the opposite map with `--other-side`:
+For most of its models, [ink-sdk](https://github.com/LimeGS/ink-sdk) reads the surface in both directions and saves both maps in the run folder: `probability.npy` (forward) and `probability_reverse.npy` (reverse).
+
+**First, read the run's receipt.** This prints each map's pixel size, shape and starting point, then the region that was read, how the main side was chosen, and any crop or turn:
+
+```sh
+python -c "import json,sys; r=json.load(open(sys.argv[1])); [print(k, m['pixel_um'], m['shape_yx'], m['origin_px']) for k,m in r['maps'].items()]; print(r['input']['roi'], r['primary'], r['primary_source']); s=r['segment']['render'] or {}; print(s.get('canvas_rect'), s.get('orientation'))" RUN/INK_SDK_RECEIPT.json
+```
+
+Check these before you go on:
+
+- **Pixel size.** Use `maps.forward.pixel_um`. It holds two numbers, height then width, and they should be equal. Use that number for `--um`. The receipt has other pixel sizes, for the input and the render, and they can differ if ink-sdk rescaled the scan.
+- **Same size.** `maps.reverse` must show the same `pixel_um`, `shape_yx` and `origin_px`.
+- **Same area.** The region should print as `None` and the starting points as `[0, 0]`. That is needed but not enough: when ink-sdk renders the layers itself, it can also crop the empty edges. The last line shows that crop as `canvas_rect`, with its starting corner and size. If it leaves out any part of the surface folder's full grid, or if it is missing, do not assume the two line up.
+- **Same way round.** The surface folder must be the one ink-sdk read. In the last line, `traspuesta` (rows and columns swapped), `filas_invertidas` (rows reversed) and `columnas_invertidas` (columns reversed) must all be `False`. If the last line is `None None`, the layers were rendered separately, so look for the same fields in the render's own `RENDER_RECEIPT.json`.
+- **One landmark.** After the run, check that the printed width and height in mm match your surface, and that a hole or torn edge sits where you expect.
+
+**If the map was cropped or turned, stop.** Second Look checks only that the proportions agree within 1%. It cannot tell where a cropped map sits or whether it was turned, so its coordinates could be wrong without a warning. Use a map and a surface folder that cover the same area the same way round.
+
+**Then give Second Look the pair,** with your own number in place of `PIXEL_UM`:
+
+```sh
+python second_look.py surface --prediction RUN/probability.npy --other-side RUN/probability_reverse.npy --tifxyz surface_folder --um PIXEL_UM --out second-look --pictures 5
+```
+
+If the main side printed as `reverse`, put the reverse map in `--prediction` and the forward map in `--other-side`. Do not give `preview.tif`, which is only for looking at. Some models save only one map. Give that one as `--prediction` and leave out `--other-side`.
+
+**Which side is the written one?** Second Look compares strength. It cannot tell you which face was written on.
+
+- ink-sdk chooses its main side in one of three ways, shown by `primary_source`: `user` (someone set `--primary`), `orientation-check` (from an `ink-sdk orient` report) or `profile` (the model's default).
+- With `profile`, open both maps. [A report of December 26, 2026](https://github.com/LimeGS/ink-sdk/issues/80) found that the default can be the nearly blank side, depending on how the layers were rendered.
+- If Second Look prints that the other side is stronger overall, swap the two maps, run again into a new folder and compare the pictures. Treat it as a reason to check. The same author [found a segment where simple strength rules appeared to pick the wrong side](https://github.com/khj1222/vesuvius-challenge/blob/main/docs/38_ink_side_per_input.md#finding-the-side-without-labels). The direction the surface faces in the scroll is separate evidence, and `ink-sdk orient` checks it.
+
+**What was checked.** On December 28, 2026, the map format was checked with ink-sdk's own save function (commit 74a8217) and invented maps, and the receipt fields were read from its code. I have not run Second Look on a finished ink-sdk job.
+
+### Check both sides
+
+If you ran your ink reader in both directions on the same surface, pass the opposite map with `--other-side`:
 
 ```sh
 python second_look.py surface --prediction prediction.tif --other-side reverse.tif --tifxyz surface_folder --um 2.401 --out second-look --pictures 5
 ```
 
-- `--other-side` must pass the same checks as `--prediction` and have the exact same shape.
+- `--other-side` must pass the same checks as `--prediction` and have exactly the same number of rows and columns.
 - Second Look compares only the pixels that hold a value on both maps. At least half the valid front pixels must have reverse coverage for each comparison, including the whole map. The `comparable` column shows this fraction for a place. Missing reverse coverage gives a blank `other` value. Zero means a measured quiet reverse side.
 - When comparable, `here` and `other` use identical support. A warning appears above 40% of the front score. The front-only `share` still drives the default order. For an unavailable comparison, `here` retains the front share.
 - `--other-side` adds a check only. It never changes the places or their order.
@@ -387,7 +426,7 @@ Different material here has different terms:
 |---|---|
 | The code and written documents | [MIT License](LICENSE), Copyright (c) 2026 Matthew Gonzalez |
 | The parts of the code ported from HerculeX | MIT License, Copyright (c) 2026 Adam Betka. The notice is in [THIRD-PARTY.md](THIRD-PARTY.md) |
-| `example/` and `pictures/`, made from scroll data | CC BY-NC 4.0, not MIT. Non-commercial use, with credit to the Vesuvius Challenge. The Vesuvius Challenge team agreed to their publication here on December 27, 2026 |
+| `example/`, `pictures/` and the pictures in `docs/`, made from scroll data | CC BY-NC 4.0, not MIT. Non-commercial use, with credit to the Vesuvius Challenge. The Vesuvius Challenge team agreed to their publication here on December 27, 2026 |
 | The measured numbers in `evidence/` | MIT for whatever rights the author holds in them. The public files they were measured from keep their own terms |
 | Reader v3, the public predictions, surfaces and ink labels, and the published letter marks | Not included. Their own terms apply |
 

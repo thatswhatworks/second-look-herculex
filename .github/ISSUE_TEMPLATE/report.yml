@@ -5,6 +5,16 @@ body:
   - type: markdown
     attributes:
       value: "**Please do not post pictures, positions, coordinates or words from unreleased or unread scrolls.** Counts and general words are enough."
+  - type: dropdown
+    id: kind
+    attributes:
+      label: What did you run it on?
+      options:
+        - "The packaged example"
+        - "A scan or surface I already had"
+        - "It did not start or finish"
+    validations:
+      required: true
   - type: input
     id: mode
     attributes:
@@ -25,8 +35,9 @@ body:
   - type: input
     id: summary
     attributes:
-      label: The one-line summary
-      description: Paste the first line the run printed. It holds counts, not positions.
+      label: The two counts
+      description: Only the first part of the first line the run printed. Leave out the rest of the line, it can include the size of your surface.
+      placeholder: "normal list 0 places, second look 4 more"
   - type: dropdown
     id: worth
     attributes:
@@ -35,8 +46,15 @@ body:
         - "yes"
         - "no"
         - "unsure"
+        - "nothing to judge: no place was suggested, or no piece was large enough"
+        - "nothing to judge: it did not run"
     validations:
       required: true
+  - type: input
+    id: changed
+    attributes:
+      label: Did it change what you opened next? (optional)
+      placeholder: "yes, no, or I had already looked there"
   - type: input
     id: time
     attributes:

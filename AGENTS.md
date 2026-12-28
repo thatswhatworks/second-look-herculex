@@ -17,9 +17,9 @@ Second Look is a command-line tool in Python, CPU only, for unwrapped Herculaneu
 
 ## The one-line summary to report
 
-`Second Look 0.1.0 | mode | ink reader | first line the run printed`
+`Second Look 0.1.0 | mode | ink reader | normal list N places, second look N more`
 
-The first line holds counts, not positions, for example `normal list 0 places, second look 4 more. {'pieces': 11, ...}`. Do not add anything from the result files.
+Copy only those two counts from the first line the run printed. The rest of that line can include the size of the surface, so leave it out. Do not add anything from the result files.
 
 ## Rules
 
@@ -46,8 +46,9 @@ Do not change my input folders. Do not upload or post anything. Do not open the 
 pictures or spreadsheet, and never put positions, coordinates, letters or words from my
 data in your reply. A suggested place is only a place to look, never confirmed text.
 
-Reply with the results folder and one line I can share: mode, ink reader, and the first
-line the run printed (counts only), or the error message with folder names removed.
+Reply with the results folder and one line I can share: mode, ink reader, and only the two
+counts the run printed first (normal list N places, second look N more), or the error
+message with folder names removed.
 ```
 
 ## Exact commands
@@ -62,6 +63,9 @@ Install requirements first: `pip install -r requirements.txt` (Python 3.10 or ne
   `python second_look.py surface --prediction MAP.tif --tifxyz SURFACE_DIR --um MICRONS --out OUT_DIR --pictures 5`
 - **Surface mode with opposite-side map:**
   `python second_look.py surface --prediction MAP.tif --other-side REVERSE.tif --tifxyz SURFACE_DIR --um MICRONS --out OUT_DIR --pictures 5`
+- **Surface mode on an ink-sdk run folder that holds both maps:**
+  `python second_look.py surface --prediction RUN/probability.npy --other-side RUN/probability_reverse.npy --tifxyz SURFACE_DIR --um MICRONS --out OUT_DIR --pictures 5`
+  First read `RUN/INK_SDK_RECEIPT.json`. `MICRONS` is `maps.forward.pixel_um` (two equal numbers), not the input or render size. Stop and tell the user if `maps.forward` and `maps.reverse` differ in `pixel_um`, `shape_yx` or `origin_px`, or if `input.roi` is set, or `origin_px` is not `[0, 0]`: the map may cover only part of the surface. Also read `segment.render`, or the render's own `RENDER_RECEIPT.json` if that is empty. Stop if `canvas_rect` is missing or leaves out part of the surface's full grid, or if `traspuesta`, `filas_invertidas` or `columnas_invertidas` is true: the coordinates could be wrong without a warning. If only one map was saved, pass it alone. If `primary` is `reverse`, swap the two maps. If the run prints that the other side is stronger overall, tell the user and offer a second run with the maps swapped. Strength does not show which face was written on, so do not say which side holds the writing.
 - **Before-and-after picture (HerculeX mode only):**
   `python before_after.py LEVEL_FOLDER OUT_DIR/second-look.json OUT.png` (add `--place N` or `--narrow`)
 - **HerculeX viewer page (HerculeX mode only):**
@@ -74,7 +78,7 @@ Keep the original square and share ranking unless the user asks for an experimen
 ## Accepted files and finding `--um`
 
 - **HerculeX mode:** Give the scan folder `.../unwrapping/level/SCROLL/SCAN` holding `sheet/layout.json` and `faces/level-0/UNIT/piece-NNNN.png` plus `piece-NNNN-taught.png` (and optional `piece-NNNN-taught-side.json`). Other readers live in `faces/level-0-READER/`. Pixel size is read from `sheet/layout.json`.
-- **Surface mode:** `--prediction` and `--other-side` must each be one flat 2D TIFF or `.npy` array, rows by columns, in `uint8` (0 to 255), `uint16` (0 to 65535) or float (0 to 1; `NaN` is allowed only in `.npy` for off-papyrus pixels). With `ink-sdk`, pass `probability.npy`, not `preview.tif`. `--tifxyz` must hold flat same-shape `x.tif`, `y.tif` and `z.tif` (missing points `<= 0`).
+- **Surface mode:** `--prediction` and `--other-side` must each be one flat 2D TIFF or `.npy` array, rows by columns, in `uint8` (0 to 255), `uint16` (0 to 65535) or float (0 to 1; `NaN` is allowed only in `.npy` for off-papyrus pixels). With `ink-sdk`, pass `probability.npy`, not `preview.tif`, and `probability_reverse.npy` as `--other-side` when it exists. `--tifxyz` must hold flat same-shape `x.tif`, `y.tif` and `z.tif` (missing points `<= 0`).
 - **Finding `--um` (microns per prediction pixel):** Read the scan volume's voxel size and any downsampling factor from `meta.json`, the volume name, or `1000 / px_per_mm` if a render frame is given. Confirm that the `width_mm` and `height_mm` printed by the run match the physical surface.
 
 ## Fixes for stop messages in `second_look.py`
