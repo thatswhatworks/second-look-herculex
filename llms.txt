@@ -13,7 +13,7 @@ Output: `second-look.json`, `second-look.csv`, close-up pictures and a run recor
 
 How to run: `pip install -r requirements.txt`, then `python second_look.py herculex SCAN_FOLDER --out OUT --pictures 5`, or `python second_look.py surface --prediction MAP.tif --tifxyz SURFACE --um MICRONS --out OUT --pictures 5`. Python 3.10 or newer.
 
-What it is not: it does not unwrap scrolls, run ink detection, clean or repair HerculeX output, or read letters. A suggested place is not a reading. It cannot help on pieces under 10 mm on either side, and by default needs about 20 mm. It has been tried on one real HerculeX scan (11 selected pieces of PHerc. 846B); its one real-data test in surface mode missed.
+What it is not: it does not unwrap scrolls, run ink detection, clean or repair HerculeX output, or read letters. A suggested place is not a reading. It cannot help on pieces under 10 mm on either side, and by default needs about 20 mm. The public example uses 11 selected pieces from one HerculeX scan of PHerc. 846B. On PHerc. 306B, the first surface-mode suggestion covered less marked area than an average placement.
 
 ## Docs
 
