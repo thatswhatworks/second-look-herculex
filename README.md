@@ -6,7 +6,7 @@ Second Look for HerculeX helps Vesuvius Challenge researchers find more places t
 
 Your original suggestions stay first and unchanged. Each additional entry includes coordinates, explains why the piece was set aside and lists any warnings.
 
-**[See one real result](#what-one-real-scan-showed) · [Run the example in Google Colab](https://colab.research.google.com/github/thatswhatworks/second-look-herculex/blob/main/demo.ipynb) · [Use it on your HerculeX scan](#use-it-on-your-own-herculex-scan) · [Use it on an ink-sdk run](#use-it-on-an-ink-sdk-run)**
+**[Try the interactive example](https://thatswhatworks.github.io/second-look-herculex/) · [See one real result](#what-one-real-scan-showed) · [Run the example in Google Colab](https://colab.research.google.com/github/thatswhatworks/second-look-herculex/blob/main/demo.ipynb) · [Use it on your HerculeX scan](#use-it-on-your-own-herculex-scan) · [Use it on an ink-sdk run](#use-it-on-an-ink-sdk-run)**
 
 ---
 
