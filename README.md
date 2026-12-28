@@ -1,12 +1,10 @@
-![Second Look for HerculeX. Fresh eyes on ancient ink. An X-ray owl with papyrus scrolls for eyes, one framed by an orange square and shown in color, beside Mount Vesuvius](.github/banner.png)
+![Second Look for HerculeX. Fresh eyes on ancient ink.](.github/banner.png)
 
-# Second Look for HerculeX
+# Scan once. Look twice.
 
-**Scan once. Look twice.**
+Second Look for HerculeX helps Vesuvius Challenge researchers find more places to inspect on the Herculaneum scrolls. It uses the ink maps from your finished scan. No GPU or new ink detection run required.
 
-Second Look uses your existing HerculeX results to suggest additional places worth inspecting. No GPU or new ink run required.
-
-HerculeX's own list stays first and unchanged. Second Look is for researchers who already have a finished HerculeX scan, especially when the suggestion list is short or empty. It also accepts other ink maps on `tifxyz` surfaces.
+Your original suggestions stay first and unchanged. Each additional entry includes coordinates, explains why the piece was set aside and lists any warnings.
 
 On 11 pieces of PHerc. 846B, chosen because they are near known writing, HerculeX's own list was empty and Second Look gave four places. Two of the four led back to published letters ([details](#pherc-846b-a-real-herculex-scan)).
 
