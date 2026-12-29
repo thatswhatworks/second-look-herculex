@@ -147,6 +147,21 @@
     .step:last-child::after { display: none; }
   }
 
+  /* --- new in this version: explanation beside one quoted result --- */
+  .new { padding-top: 0; }
+  .new .sub { font-size: 1.2rem; line-height: 1.4; color: var(--ink-bright); }
+  .new__grid { display: grid; gap: 1.75rem; }
+  .new__grid p:last-child { margin-bottom: 0; }
+  .saved { margin: 0; padding: 1.2rem 1.3rem; border: 1px solid var(--hair); border-radius: 4px; background: var(--panel); }
+  .saved figcaption { color: var(--ink-dim); font-size: .92rem; line-height: 1.5; margin-bottom: 1rem; }
+  .saved dl { margin: 0; }
+  .saved dt { color: var(--ink-dim); font-size: .92rem; }
+  .saved dd { margin: 0 0 .85rem; color: var(--ink-bright); }
+  .saved dd:last-child { margin-bottom: 0; }
+  .saved .warn { color: var(--amber-soft); }
+  .new__note { margin: 1.6rem 0 0; font-size: .92rem; color: var(--ink-dim); }
+  @media (min-width: 48rem) { .new__grid { grid-template-columns: 1.15fr 1fr; gap: 2.25rem; align-items: start; } }
+
   /* --- limits trust panel --- */
   .limits { background: var(--panel); border-top: 1px solid var(--hair); border-bottom: 1px solid var(--hair); }
   .limit-grid { display: grid; gap: 1.5rem; }
@@ -212,7 +227,7 @@
       <p class="lead">Second Look for HerculeX helps Vesuvius Challenge researchers find more places to inspect on the Herculaneum scrolls. It uses the ink maps from your finished scan. No GPU or new ink detection run required. A suggested place is a suggestion to look, not confirmed text.</p>
       <div class="actions">
         <a class="btn btn--primary" href="#try">Try it on a real piece</a>
-        <a class="btn btn--ghost" href="https://github.com/thatswhatworks/second-look-herculex/releases/tag/v0.1.0">Download v0.1.0</a>
+        <a class="btn btn--ghost" href="https://github.com/thatswhatworks/second-look-herculex/releases/tag/v0.1.1">Download v0.1.1</a>
         <a class="textlink" href="https://github.com/thatswhatworks/second-look-herculex">View on GitHub</a>
       </div>
     </div>
@@ -290,7 +305,33 @@
         </div>
       </div>
     </div>
-    <p style="margin-top:1.8rem">Your original suggestions stay first and unchanged. Each additional entry includes coordinates, explains why the piece was set aside and lists any warnings. This packaged example of 11 pieces took about 4 seconds on an Apple M4 Max. A whole scroll will take longer, and I have not timed one.</p>
+    <p style="margin-top:1.8rem">This packaged example of 11 pieces took about 4 seconds on an Apple M4 Max. A whole scroll will take longer, and I have not timed one.</p>
+  </div>
+</section>
+
+<!-- 3b. NEW IN 0.1.1: a finished scan in HerculeX's viewer, separate from the picker above.
+     The quoted reason and warning are the saved output for piece 4600, word for word. -->
+<section class="new" id="new">
+  <div class="wrap">
+    <h2>See why a place was flagged</h2>
+    <p class="sub">New in 0.1.1, for a finished scan with a HerculeX sheet page.</p>
+    <div class="new__grid">
+      <div>
+        <p>Open your Second Look suggestions in HerculeX. As you move from one place to the next, the panel shows why the piece was skipped and any warning that goes with it. Press N for the next place or P to go back. Your original list stays intact.</p>
+        <p><strong>On piece 4600, check the other side.</strong> The saved samples showed a strong signal on the opposite face. The warning now stays with that suggestion in the viewer, right where you need it.</p>
+      </div>
+      <figure class="saved">
+        <figcaption>From the saved results for piece 4600. This is the text the panel shows, not a live viewer.</figcaption>
+        <dl>
+          <dt>Why skipped</dt>
+          <dd>two sample squares were quiet</dd>
+          <dt>Warning</dt>
+          <dd class="warn">the other side scored 88% of this side (limit 40%), check which side the ink is on</dd>
+        </dl>
+      </figure>
+    </div>
+    <div class="actions"><a class="btn btn--ghost" href="https://github.com/thatswhatworks/second-look-herculex#open-the-places-in-herculexs-viewer">Open your results in HerculeX</a></div>
+    <p class="new__note">Already using 0.1.0? Run Second Look again on your saved maps in a fresh results folder. No new ink detection needed.</p>
   </div>
 </section>
 
@@ -378,8 +419,9 @@ message with folder names removed.</code></pre>
 <section class="ending">
   <div class="wrap">
     <h2>Take a closer look</h2>
+    <p>What would you have opened next? Did Second Look change that? A short report helps, good or bad.</p>
     <div class="cards">
-      <a class="endlink" href="https://github.com/thatswhatworks/second-look-herculex/releases/tag/v0.1.0">Download v0.1.0 <span class="arr" aria-hidden="true">&rarr;</span></a>
+      <a class="endlink" href="https://github.com/thatswhatworks/second-look-herculex/releases/tag/v0.1.1">Download v0.1.1 <span class="arr" aria-hidden="true">&rarr;</span></a>
       <a class="endlink" href="https://github.com/thatswhatworks/second-look-herculex#readme">Documentation <span class="arr" aria-hidden="true">&rarr;</span></a>
       <a class="endlink" href="https://github.com/thatswhatworks/second-look-herculex#evidence">Evidence &amp; limits <span class="arr" aria-hidden="true">&rarr;</span></a>
       <a class="endlink" href="https://github.com/thatswhatworks/second-look-herculex/issues/new?template=report.yml">Report what happened, good or bad <span class="arr" aria-hidden="true">&rarr;</span></a>
