@@ -17,7 +17,7 @@ Second Look is a command-line tool in Python, CPU only, for unwrapped Herculaneu
 
 ## The one-line summary to report
 
-`Second Look 0.1.0 | mode | ink reader | normal list N places, second look N more`
+`Second Look 0.1.1 | mode | ink reader | normal list N places, second look N more`
 
 Copy only those two counts from the first line the run printed. The rest of that line can include the size of the surface, so leave it out. Do not add anything from the result files.
 
@@ -70,6 +70,7 @@ Install requirements first: `pip install -r requirements.txt` (Python 3.10 or ne
   `python before_after.py LEVEL_FOLDER OUT_DIR/second-look.json OUT.png` (add `--place N` or `--narrow`)
 - **HerculeX viewer page (HerculeX mode only):**
   `python viewer_page.py LEVEL_FOLDER OUT_DIR/second-look.json OUTPUTS/website/sheets/NAME`
+  Keep `run.json` and `second-look.json` from the same run together. For v0.1.0 results, run Second Look again into a fresh folder with the same options. Check the scan and sheet page if the layout differs. See [viewer checks](PROVENANCE.md).
 
 Use a fresh output directory. Use `--replace` only for an unchanged run recorded in `run.json`. Never share that file by default. The version in the results JSON describes its schema.
 

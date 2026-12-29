@@ -450,8 +450,10 @@ def grid(strong,held,um,shape,enhanced,other=None,other_held=None,support=None):
     return use,found,step,over
 
 
-def herculex(level, reader=OWN, shape='square', enhanced=False):
-    if not (level / 'sheet/layout.json').exists(): raise SystemExit(f'no sheet/layout.json in {level}. Give the scan folder: .../unwrapping/level/SCROLL/SCAN')
+def herculex(level, reader=OWN, shape='square', enhanced=False, layout_bytes=None):
+    if layout_bytes is None:
+        if not (level / 'sheet/layout.json').exists(): raise SystemExit(f'no sheet/layout.json in {level}. Give the scan folder: .../unwrapping/level/SCROLL/SCAN')
+        layout_bytes = (level / 'sheet/layout.json').read_bytes()
     folder, mine = faces(level, OWN), faces(level, reader)
     if reader != OWN and (not re.fullmatch(r'[A-Za-z0-9._-]+', reader) or not mine.is_dir()):
         have = sorted(d.name.removeprefix('level-0-').replace('level-0', OWN) for d in level.glob('faces/level-0*') if d.is_dir())
@@ -461,7 +463,7 @@ def herculex(level, reader=OWN, shape='square', enhanced=False):
         raise SystemExit("This scan has HerculeX's plain ink pictures only. The Reader v3 sample filter does not apply, so Second Look has nothing to add.")
     if not any(any(d.glob('*/piece-*-taught.png')) for d in (folder, mine)): raise SystemExit(none)
     if not any(mine.glob('*/piece-*-taught.png')): raise SystemExit(f'the folder for {reader} holds no ink pictures: {mine}')
-    pieces = json.loads((level / 'sheet/layout.json').read_text())['pieces']; rows = []; spots = []; notes = dict(pieces=0, passed=0, skipped=0, too_small=0, missing=0)
+    pieces = json.loads(layout_bytes.decode('utf-8'))['pieces']; rows = []; spots = []; notes = dict(pieces=0, passed=0, skipped=0, too_small=0, missing=0)
     too_short = 0
     own_sides = folder.is_dir(); sides = orient(pieces, folder if own_sides else mine)   # turned as HerculeX turns its own strip
     for p, side in zip(pieces, sides):
@@ -717,7 +719,7 @@ def pictures(rows, out, count, around=5):
         Image.fromarray(np.concatenate(tiles, 1)).save(out / f"place-{i:02d}.png")
 
 
-VERSION = '0.1.0'
+VERSION = '0.1.1'
 
 
 def is_result(name):
@@ -762,7 +764,7 @@ def check_previous(folder,previous):
         raise SystemExit('Unrecognized or changed results. Choose a new folder to preserve those files.')
 
 
-def commit_outputs(args, dest, previous):
+def commit_outputs(args, dest, previous, layout_sha256=None):
     """Stage the whole run first. Back up affected files and restore on a failed move."""
     temp = args.out
     identifier = dict(tool='second-look',version=VERSION,mode=args.mode,
@@ -771,7 +773,15 @@ def commit_outputs(args, dest, previous):
                       options={k:v for k,v in vars(args).items() if k!='out' and not isinstance(v,Path)})
     if args.mode == 'herculex':
         path=args.level.resolve()
-        identifier.update(scroll=path.parent.name,scan=path.name)
+        layout_path=path/'sheet/layout.json'
+        try:
+            current_sha=hashlib.sha256(layout_path.read_bytes()).hexdigest()
+        except OSError:
+            raise SystemExit('sheet/layout.json is missing or unreadable before commit; refusing to commit inconsistent results.')
+        if layout_sha256 is not None and current_sha != layout_sha256:
+            raise SystemExit('sheet/layout.json changed while Second Look was running; refusing to commit inconsistent results.')
+        identifier.update(scroll=path.parent.name,scan=path.name,
+                          layout_sha256=layout_sha256 or current_sha)
     else:
         identifier.update(surface=args.tifxyz.resolve().name,prediction=args.prediction.name,
                           reverse=args.other_side.name if args.other_side else None,
@@ -813,7 +823,17 @@ def main():
         raise SystemExit('--max-area-cm2 must be a finite positive number')
     if a.out.exists() and not a.out.is_dir(): raise SystemExit(f'{a.out} is a file. Give a folder for the results')
     enhanced = (a.shape != 'square') or (a.views is not None) or (a.max_area_cm2 is not None) or a.checks or (getattr(a, 'ct_crop', None) is not None)
-    rows, notes = herculex(a.level, a.reader, shape=a.shape, enhanced=enhanced) if a.mode == 'herculex' else surface(a, shape=a.shape, enhanced=enhanced)
+    layout_bytes = None
+    layout_sha256 = None
+    if a.mode == 'herculex':
+        layout_path = a.level / 'sheet/layout.json'
+        if not layout_path.exists():
+            raise SystemExit(f'no sheet/layout.json in {a.level}. Give the scan folder: .../unwrapping/level/SCROLL/SCAN')
+        layout_bytes = layout_path.read_bytes()
+        layout_sha256 = hashlib.sha256(layout_bytes).hexdigest()
+        rows, notes = herculex(a.level, a.reader, shape=a.shape, enhanced=enhanced, layout_bytes=layout_bytes)
+    else:
+        rows, notes = surface(a, shape=a.shape, enhanced=enhanced)
     try: a.out.mkdir(parents=True, exist_ok=True)
     except OSError as e: raise SystemExit(f'cannot make the folder {a.out}: {e.strerror}')
     dest = a.out
@@ -821,48 +841,50 @@ def main():
     if previous and not a.replace:
         raise SystemExit('This folder already holds Second Look results. Choose a new folder, or add --replace.')
     staging = tempfile.TemporaryDirectory(dir=dest)
-    a.out = Path(staging.name)
-    normal = choose([r for r in rows if r['normal']])
-    extra_pool = [r for r in rows if not r['normal']]
-    if a.views is not None:
-        extra = choose_views(extra_pool, a.views, taken=normal, max_area_cm2=a.max_area_cm2)
-        notes['selection_mode'] = f'views-{a.views}'
-        sel_area = sum(_area_exact(r) for r in extra)
-        notes['selected_area_cm2'] = round(sel_area, 4)
-        if a.max_area_cm2 is not None:
-            notes['max_area_cm2'] = a.max_area_cm2
-            notes['unused_area_cm2'] = round(max(0.0, a.max_area_cm2 - sel_area), 4)
-        if a.shape != 'square': notes['shape'] = a.shape
-    elif enhanced and (a.shape != 'square' or a.max_area_cm2 is not None):
-        extra = choose_rect(extra_pool, normal, kind=lambda r: bool(r['warning']), max_area_cm2=a.max_area_cm2)
-        found = len(extra); extra = [r for r in extra if round(r['share'], 4) > 0]
-        if found > len(extra): notes['no_strong_ink'] = found - len(extra)
-        if a.max_area_cm2 is not None:
+    try:
+        a.out = Path(staging.name)
+        normal = choose([r for r in rows if r['normal']])
+        extra_pool = [r for r in rows if not r['normal']]
+        if a.views is not None:
+            extra = choose_views(extra_pool, a.views, taken=normal, max_area_cm2=a.max_area_cm2)
+            notes['selection_mode'] = f'views-{a.views}'
             sel_area = sum(_area_exact(r) for r in extra)
-            notes['max_area_cm2'] = a.max_area_cm2
             notes['selected_area_cm2'] = round(sel_area, 4)
-            notes['unused_area_cm2'] = round(max(0.0, a.max_area_cm2 - sel_area), 4)
-        if a.shape != 'square': notes['shape'] = a.shape
-    else:
-        extra = choose(extra_pool, normal, kind=lambda r: bool(r['warning']))   # up to 40 without a warning and 40 with one
-        found = len(extra); extra = [r for r in extra if round(r['share'], 4) > 0]   # HerculeX's own list above is left as it is
-        if found > len(extra): notes['no_strong_ink'] = found - len(extra)
-    drop_keys = {'ink', 'scan', 'agreed', 'coord_frame', 'piece_area_mm2', 'center_dist_cells'}
-    def clean(r):
-        base = {k: (round(v, 4) if k == 'share' else v) for k, v in r.items() if k not in drop_keys}
-        if 'width_mm' not in base: base['width_mm'] = 20
-        if 'height_mm' not in base: base['height_mm'] = 20
-        return base
-    (a.out / 'second-look.json').write_text(json.dumps(dict(tool='second-look', version=2, mode=a.mode, summary=notes | dict(normal=len(normal), second_look=len(extra)), normal=[clean(r) for r in normal], second_look=[clean(r) for r in extra]), indent=1) + '\n')
-    keys = ['share', 'why', 'warning', 'here', 'other', 'written', 'scrambled', 'unit', 'piece', 'x_mm', 'y_mm', 'picture_x', 'picture_y', 'picture_side', 'mirrored', 'upside_down', 'scroll_xyz']   # the same columns every time, blank where one does not apply
-    if 'other_side_comparable' in notes: keys = keys[:5] + ['comparable'] + keys[5:]
-    if enhanced:
-        keys = keys + ['shape', 'width_mm', 'height_mm', 'picture_w', 'picture_h', 'valid_area_cm2', 'strong_interior_px']
-    with open(a.out / 'second-look.csv', 'w', newline='') as f:
-        w = csv.DictWriter(f, ['rank'] + keys, extrasaction='ignore'); w.writeheader(); w.writerows(dict(clean(r), rank=i) for i, r in enumerate(extra, 1))
-    if a.pictures: pictures(extra, a.out, a.pictures)
-    commit_outputs(a,dest,previous)
-    staging.cleanup()
+            if a.max_area_cm2 is not None:
+                notes['max_area_cm2'] = a.max_area_cm2
+                notes['unused_area_cm2'] = round(max(0.0, a.max_area_cm2 - sel_area), 4)
+            if a.shape != 'square': notes['shape'] = a.shape
+        elif enhanced and (a.shape != 'square' or a.max_area_cm2 is not None):
+            extra = choose_rect(extra_pool, normal, kind=lambda r: bool(r['warning']), max_area_cm2=a.max_area_cm2)
+            found = len(extra); extra = [r for r in extra if round(r['share'], 4) > 0]
+            if found > len(extra): notes['no_strong_ink'] = found - len(extra)
+            if a.max_area_cm2 is not None:
+                sel_area = sum(_area_exact(r) for r in extra)
+                notes['max_area_cm2'] = a.max_area_cm2
+                notes['selected_area_cm2'] = round(sel_area, 4)
+                notes['unused_area_cm2'] = round(max(0.0, a.max_area_cm2 - sel_area), 4)
+            if a.shape != 'square': notes['shape'] = a.shape
+        else:
+            extra = choose(extra_pool, normal, kind=lambda r: bool(r['warning']))   # up to 40 without a warning and 40 with one
+            found = len(extra); extra = [r for r in extra if round(r['share'], 4) > 0]   # HerculeX's own list above is left as it is
+            if found > len(extra): notes['no_strong_ink'] = found - len(extra)
+        drop_keys = {'ink', 'scan', 'agreed', 'coord_frame', 'piece_area_mm2', 'center_dist_cells'}
+        def clean(r):
+            base = {k: (round(v, 4) if k == 'share' else v) for k, v in r.items() if k not in drop_keys}
+            if 'width_mm' not in base: base['width_mm'] = 20
+            if 'height_mm' not in base: base['height_mm'] = 20
+            return base
+        (a.out / 'second-look.json').write_text(json.dumps(dict(tool='second-look', version=2, mode=a.mode, summary=notes | dict(normal=len(normal), second_look=len(extra)), normal=[clean(r) for r in normal], second_look=[clean(r) for r in extra]), indent=1) + '\n')
+        keys = ['share', 'why', 'warning', 'here', 'other', 'written', 'scrambled', 'unit', 'piece', 'x_mm', 'y_mm', 'picture_x', 'picture_y', 'picture_side', 'mirrored', 'upside_down', 'scroll_xyz']   # the same columns every time, blank where one does not apply
+        if 'other_side_comparable' in notes: keys = keys[:5] + ['comparable'] + keys[5:]
+        if enhanced:
+            keys = keys + ['shape', 'width_mm', 'height_mm', 'picture_w', 'picture_h', 'valid_area_cm2', 'strong_interior_px']
+        with open(a.out / 'second-look.csv', 'w', newline='') as f:
+            w = csv.DictWriter(f, ['rank'] + keys, extrasaction='ignore'); w.writeheader(); w.writerows(dict(clean(r), rank=i) for i, r in enumerate(extra, 1))
+        if a.pictures: pictures(extra, a.out, a.pictures)
+        commit_outputs(a, dest, previous, layout_sha256=layout_sha256)
+    finally:
+        staging.cleanup()
     a.out = dest
     print(f"normal list {len(normal)} places, second look {len(extra)} more. {notes}")
     count = lambda n: f"{n} place{'' if n == 1 else 's'}"

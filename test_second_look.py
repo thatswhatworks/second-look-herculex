@@ -276,7 +276,35 @@ def example(root):
     assert d['normal'] == [] and [r['piece'] for r in got] == [4383, 4504, 4600, 4603] and all(r['why'] == 'two sample squares were quiet' for r in got)
     assert [bool(r['warning']) for r in got] == [False, False, True, False] and '88%' in got[2]['warning'] and len(list(root.glob('place-*.png'))) == 4
     for r in got: assert r['upside_down'] and not r['mirrored']
-    return 'example gives 0 normal and 4 extra places, with a side warning on piece 4600'
+    # Check the generated boxes, including the warning that the old default viewer dropped.
+    template = root / 'website/sheets/example'
+    template.mkdir(parents=True)
+    meta = dict(title='example', scan=f'level/{scan_.parent.name}/{scan_.name}',
+                layers=[dict(path='sheet')], boxes=[])
+    page = '<script>const M = ' + json.dumps(meta) + ',\n            TOP = 32,\n            END = 0;</script>'
+    (template / 'index.html').write_text(page, encoding='utf-8')
+    args = (HERE / 'viewer_page.py', scan_, root / 'second-look.json', template)
+    run(*args)
+    companion = template.with_name('example-second-look') / 'index.html'
+    saved = companion.read_bytes()
+    boxes = json.JSONDecoder().raw_decode(saved.decode().split('const M = ', 1)[1])[0]['boxes']
+    assert [(b['x'], b['y'], b['why'], b.get('warning', '')) for b in boxes] == [
+        (r['x_mm'], r['y_mm'], r['why'], r['warning']) for r in got]
+    # A conflicting layout or a legacy run must leave a working page intact.
+    record = root / 'run.json'
+    original = record.read_bytes()
+    info = json.loads(original)
+    assert info['version'] == second_look.VERSION and len(info['layout_sha256']) == 64
+    info['layout_sha256'] = '0' * 64
+    record.write_text(json.dumps(info), encoding='utf-8')
+    run(*args, fails='layout mismatch')
+    assert companion.read_bytes() == saved
+    del info['layout_sha256']
+    record.write_text(json.dumps(info), encoding='utf-8')
+    run(*args, fails='older record')
+    assert companion.read_bytes() == saved
+    record.write_bytes(original)
+    return 'example gives 0 normal and 4 extra places, with all four reasons and the 4600 warning in the viewer'
 
 
 def other_side(root):

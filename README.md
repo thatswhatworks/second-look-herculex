@@ -6,6 +6,8 @@ Second Look for HerculeX helps Vesuvius Challenge researchers find more places t
 
 Your original suggestions stay first and unchanged. Each additional entry includes coordinates, explains why the piece was set aside and lists any warnings.
 
+**New in 0.1.1.** [Open your results in HerculeX](#open-the-places-in-herculexs-viewer) to see why each piece was skipped and any warning as you move between places. This works on a finished scan with a HerculeX sheet page. The interactive example below is a separate exercise.
+
 **[Try the interactive example](https://thatswhatworks.github.io/second-look-herculex/) · [See one real result](#what-one-real-scan-showed) · [Run the example in Google Colab](https://colab.research.google.com/github/thatswhatworks/second-look-herculex/blob/main/demo.ipynb) · [Use it on your HerculeX scan](#use-it-on-your-own-herculex-scan) · [Use it on an ink-sdk run](#use-it-on-an-ink-sdk-run)**
 
 ---
@@ -259,6 +261,8 @@ python second_look.py herculex OUTPUTS/runs/unroll/SCROLL-SCAN-wsm/root/unwrappi
 
 ### Open the places in HerculeX's viewer
 
+**Upgrading from v0.1.0?** Keep your old results. Run Second Look again on the same saved maps with the same options and a fresh output folder. Use that folder in place of `second-look` below. The new run records the scan layout. You do not need to run ink detection again.
+
 ```sh
 python viewer_page.py LEVEL_FOLDER second-look/second-look.json OUTPUTS/website/sheets/NAME
 ```
@@ -267,7 +271,13 @@ python viewer_page.py LEVEL_FOLDER second-look/second-look.json OUTPUTS/website/
 
 It does not change HerculeX's pages, its own list or your marks. It reuses the pictures HerculeX already made. For a plain folder, marks you draw on the new page join your other marks on that scan, so they also show on your usual page. For a linked page, HerculeX keeps them in a record of their own.
 
-I checked a plain page in a browser on a made-up scan. For the real 846B example, automated checks matched all four boxes to the native viewer page, the folded strip coordinates and the source pixels in both close-up panels. The live browser display on the real scan and linked pages still need a visual check.
+**Check the selected place.** The panel shows its piece, position, size, reason for being skipped and any warning. In a supported HerculeX viewer you can select a row or use the viewer controls. Hiding the list keeps the current warning visible. Fit clears the active selection. If navigation is unavailable, the panel labels the list as static.
+
+On the included PHerc. 846B example, the old default viewer boxes omitted all four reasons and the side warning on piece 4600. The new boxes carry all four reasons and show the warning on 4600. The four positions and their order stayed the same. The warning comes from samples on the piece and cannot tell you which side holds ink at that exact spot.
+
+**Keep the results together.** Save `second-look.json` and `run.json` from the same run. New runs record which layout they used. If the script reports a different scan, a changed layout or missing pieces, check that you have the right scan and full page. Regenerate results in a fresh folder if needed. For an exported shortlist, pass `--source-run second-look` using the folder that contains both original files.
+
+The helper checks the saved records. It cannot tell whether every image tile is current. If a view looks wrong, check the original page and rebuild incomplete exports. See [viewer checks and older results](PROVENANCE.md) for the checks, limitations and recovery options.
 
 ### Reasons and warnings
 
@@ -432,4 +442,4 @@ Different material here has different terms:
 
 Citations and full notices: [THIRD-PARTY.md](THIRD-PARTY.md).
 
-[First release, v0.1.0](CHANGELOG.md)
+[Changes in v0.1.1 and earlier versions](CHANGELOG.md)
