@@ -76,8 +76,8 @@
   .btn--primary::before { content: ""; width: .8em; height: .8em; border: 2px solid #120c00; display: inline-block; }
   .btn--ghost { background: transparent; color: var(--ink-bright); border-color: rgba(199,203,209,.35); }
   .btn--ghost:hover { border-color: var(--amber); color: var(--amber-soft); transform: translateY(-1px); }
-  .textlink { color: var(--ink); font-weight: 600; text-decoration: none; border-bottom: 1px solid var(--hair); padding-bottom: 1px; }
-  .textlink:hover { color: var(--amber-soft); border-color: var(--amber); }
+  .textlink { display: inline-flex; align-items: center; min-height: 2.9rem; color: var(--ink); font-weight: 600; text-decoration: underline; text-decoration-thickness: 1px; text-decoration-color: var(--hair); text-underline-offset: 5px; }
+  .textlink:hover { color: var(--amber-soft); text-decoration-color: var(--amber); }
 
   /* --- hero --- */
   .hero { background: #000; border-bottom: 1px solid var(--hair); }
@@ -241,13 +241,12 @@
     <p>This is piece 4504 of PHerc. 846B, a Herculaneum scroll that was traced and flattened by computer from an X-ray scan. White marks show where the model predicts ink. Some may be false alarms.</p>
     <p>HerculeX's own list offered <strong>no place to look</strong> on this piece. Across the two small squares HerculeX checked, the model flagged an average of only 2.5% of the area as likely ink. HerculeX requires at least 10%.</p>
     <p id="ask"><strong>Pick the 20 mm square you would open first.</strong> Click or tap the picture. On a keyboard, focus the picture, press Enter to start in the centre and use the arrow keys to move.</p>
-    <p id="locked" hidden>Choose “Start again” below the picture to make another pick.</p>
+    <p id="locked" hidden>Choose “Start again” below the results to make another pick.</p>
     <div class="piece" id="ink" role="button" tabindex="0" aria-label="Choose a square on the ink map of piece 4504" aria-describedby="ask">
       <img src="846B-piece-4504-ink.jpg" width="1000" height="989" alt="Ink map of piece 4504. Bright marks are scattered across the whole piece, densest in the upper half.">
       <div class="box" id="mine" hidden></div>
       <div class="box tool" id="tool" hidden></div>
     </div>
-    <div class="row"><button id="show" type="button">Show what Second Look suggested</button><button id="again" type="button" hidden>Start again</button></div>
     <div id="after" hidden>
       <p><span id="mykey"><span class="key" style="border-color:var(--mine)"></span>Your square. </span><span class="key" style="border-color:var(--tool)"></span>Second Look's square.</p>
       <h2 tabindex="-1" id="res">What happened there</h2>
@@ -271,6 +270,7 @@
         <div class="box tool"></div>
       </div>
     </div>
+    <div class="row"><button id="show" type="button">Show what Second Look suggested</button><button id="again" type="button" hidden>Start again</button></div>
     <noscript><p>This page needs JavaScript to show the squares. <a href="https://github.com/thatswhatworks/second-look-herculex#what-one-real-scan-showed">See the finished picture instead.</a></p></noscript>
   </div>
 </section>
@@ -309,12 +309,12 @@
   </div>
 </section>
 
-<!-- 3b. NEW IN 0.1.1: a finished scan in HerculeX's viewer, separate from the picker above.
+<!-- 3b. ADDED IN 0.1.1: a finished scan in HerculeX's viewer, separate from the picker above.
      The quoted reason and warning are the saved output for piece 4600, word for word. -->
 <section class="new" id="new">
   <div class="wrap">
     <h2>See why a place was flagged</h2>
-    <p class="sub">New in 0.1.1, for a finished scan with a HerculeX sheet page.</p>
+    <p class="sub">Since 0.1.1, for a finished scan with a HerculeX sheet page.</p>
     <div class="new__grid">
       <div>
         <p>Open your Second Look suggestions in HerculeX. As you move from one place to the next, the panel shows why the piece was skipped and any warning that goes with it. Press N for the next place or P to go back. Your original list stays intact.</p>
@@ -379,7 +379,7 @@
       <dt><span class="sq sq--t"></span> A finished HerculeX scan</dt>
       <dd>HerculeX's own list stays first and unchanged. Extra places follow from pieces its sample check left out, each with a reason and any warning.</dd>
       <dt><span class="sq sq--t"></span> Any tifxyz surface with one flat ink map</dt>
-      <dd>A TIFF or NumPy ink prediction, the surface's x, y and z files and the pixel size. HerculeX is not needed.</dd>
+      <dd>A TIFF or NumPy ink prediction, the surface's x, y and z files and the pixel size. HerculeX is not needed. New in 0.2.0: only usable papyrus is counted, so suggestions can differ from 0.1.1.</dd>
     </dl>
 
     <h3 style="margin-top:2rem">Or try the example yourself</h3>
