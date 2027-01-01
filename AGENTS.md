@@ -17,7 +17,7 @@ Second Look is a command-line tool in Python, CPU only, for unwrapped Herculaneu
 
 ## The one-line summary to report
 
-`Second Look 0.1.1 | mode | ink reader | normal list N places, second look N more`
+`Second Look 0.2.0 | mode | ink reader | normal list N places, second look N more`
 
 Copy only those two counts from the first line the run printed. The rest of that line can include the size of the surface, so leave it out. Do not add anything from the result files.
 

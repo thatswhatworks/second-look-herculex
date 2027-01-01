@@ -15,7 +15,9 @@ place. No ink reader is run and nothing in the input folder is written.
 The window, ranking, spacing and orientation rules are ported from HerculeX (viewer/window_proposals.c,
 viewer/sheet_tiles.c, ink/ink.h), Copyright (c) 2026 Adam Betka, MIT License. See THIRD-PARTY.md.
 """
-import argparse, csv, datetime, hashlib, json, os, re, shutil, sys, tempfile
+import argparse, csv, datetime, hashlib, json, math, os, re, shutil, sys, tempfile
+from decimal import Decimal, InvalidOperation
+from fractions import Fraction
 from pathlib import Path
 import numpy as np
 from PIL import Image
@@ -35,12 +37,56 @@ RIM = (2, 4, 5, 5, 6, 6, 6, 6, 6, 5, 5, 4, 2)    # 1 mm disc, in cells
 OWN = 'reader-v3'                                # HerculeX's default ink reader, the only one its suggestion list reads
 
 
-def total(a):
-    return np.pad(a.astype(np.float64), ((1, 0), (1, 0))).cumsum(0).cumsum(1)
+def total(a, dtype=np.float64):
+    return np.pad(a.astype(dtype), ((1, 0), (1, 0))).cumsum(0).cumsum(1)
 
 
 def box(t, y, x, h, w):
     return t[y + h, x + w] - t[y, x + w] - t[y + h, x] + t[y, x]
+
+
+def interior(empty):
+    """Remove the rim of gaps in this region, or the original sheet corner if gap-free."""
+    h, w = empty.shape
+    if not empty.any():
+        yy, xx = np.ogrid[:h, :w]
+        return (xx * xx + (yy + 1) ** 2) * CELL * CELL > 1
+    # A row prefix sum tests each horizontal span of the 1 mm disc.
+    prefix = np.pad(empty, ((0, 0), (1, 0))).cumsum(axis=1)
+    near = np.zeros_like(empty)
+    col = np.arange(w)
+    for dy, radius in zip(range(-6, 7), RIM):
+        start, stop = max(0, -dy), min(h, h - dy)
+        if stop <= start:
+            continue
+        rows = prefix[start + dy:stop + dy]
+        left, right = np.maximum(col - radius, 0), np.minimum(col + radius + 1, w)
+        near[start:stop] |= rows[:, right] != rows[:, left]
+    return ~near
+
+
+def window_sums(empty, layers, side_h, side_w, jy, jx, surface):
+    """Yield interior cell count and layer sums. HerculeX uses piece-wide margins."""
+    h, w = empty.shape
+    # Only HerculeX sums fractional cell scores. Surface prefixes and
+    # window-local reductions contain integer counts, including at gaps.
+    dtype = np.int64 if surface else np.float64
+    inner = interior(np.zeros_like(empty) if surface else empty)
+    cover = total(inner, dtype)
+    tables = [total(np.where(inner, layer, 0), dtype) for layer in layers]
+    holes = total(empty, np.int64) if surface else None
+    for y in range(0, h - side_h + 1, jy):
+        for x in range(0, w - side_w + 1, jx):
+            if surface and box(holes, y, x, side_h, side_w):
+                # A hole outside this window cannot switch its corner rule or cast a rim into it.
+                region = np.s_[y:y+side_h, x:x+side_w]
+                inner = interior(empty[region])
+                n = int(inner.sum())
+                sums = [layer[region].sum(where=inner, dtype=np.int64) for layer in layers]
+            else:
+                n = int(box(cover, y, x, side_h, side_w))
+                sums = [box(t, y, x, side_h, side_w) for t in tables]
+            yield y, x, n, sums
 
 
 def windows(strong, held, um, heavy=None, other=None, other_held=None, side_h=SIDE, side_w=SIDE, jump_y=None, jump_x=None, with_metrics=False, support=None):
@@ -55,70 +101,77 @@ def windows(strong, held, um, heavy=None, other=None, other_held=None, side_h=SI
     jy = (JUMP if side_h == SIDE else max(1, side_h // 4)) if jump_y is None else jump_y
     jx = (JUMP if side_w == SIDE else max(1, side_w // 4)) if jump_x is None else jump_x
     cells = lambda a: a[:h * step, :w * step].reshape(h, step, w, step).sum((1, 3))
-    held_cells = cells(held); empty = held_cells * 2 <= step * step; here_cells = cells(strong); ink = here_cells / (step * step)
-    if empty.any():
-        t = total(empty); near = np.zeros((h, w), bool); col = np.arange(w)
-        for dy, r in zip(range(-6, 7), RIM):
-            y = np.arange(h); y = y[(y + dy >= 0) & (y + dy < h)]; q = y + dy
-            a, b = np.maximum(col - r, 0), np.minimum(col + r + 1, w)
-            near[y] |= (t[q + 1][:, b] - t[q][:, b] - t[q + 1][:, a] + t[q][:, a]) > 0
-        inner = ~near
-    else:                                        # HerculeX's own rule for a piece with no gaps
-        yy, xx = np.ogrid[:h, :w]; inner = (xx * xx + (yy + 1) ** 2) * CELL * CELL > 1
-    cover, mass = total(inner), total(np.where(inner, ink, 0)); out = []
-    if with_metrics:
-        held_px_all_t = total(held_cells if support is None else cells(support[0]))
-        inner_here_px_t = total(np.where(inner, here_cells, 0))
-    if other is not None:
-        if support is None:
-            shared = held if other_held is None else (held & other_held)
-            counts = held, shared, strong & shared, other & shared
-        else:
-            counts = support[:4]
-        here_valid_t, shared_valid_t, here_px_t, other_px_t = (
-            total(np.where(inner, cells(values), 0)) for values in counts)
+    held_cells = cells(held)
+    empty = held_cells * 2 <= step * step
     factor = support[4] if support is not None else 1
+    # A strong pooled block contributes only its supported source pixels.
+    here_cells = cells(strong if support is None or factor == 1 else strong * support[0])
+    surface = support is not None
+    if surface:
+        usable = cells(support[0])
+        layers = [here_cells, usable]
+        if with_metrics:
+            held_px_all_t = total(usable, np.int64)  # includes the rim for area budgets
+        if other is not None:
+            layers.extend(cells(values) for values in support[1:4])
+    else:
+        layers = [here_cells / (step * step)]
+        if with_metrics:
+            held_px_all_t = total(held_cells)
+            layers.append(here_cells)
+        if other is not None:
+            shared = held if other_held is None else (held & other_held)
+            layers.extend(cells(values) for values in (held, shared, strong & shared, other & shared))
+    out = []
     cell_area_cm2 = (CELL * CELL) / 100.0
     px_area_cm2 = (um / factor) ** 2 / 100.0
     win_cells = side_h * side_w
-    for y in range(0, h - side_h + 1, jy):
-        for x in range(0, w - side_w + 1, jx):
-            n = box(cover, y, x, side_h, side_w)
-            if n * 2 >= win_cells:
-                mass_sum = box(mass, y, x, side_h, side_w)
-                share = mass_sum / n
-                if share <= HEAVY:
-                    extra_m = None
-                    if with_metrics:
-                        valid_px = int(box(held_px_all_t, y, x, side_h, side_w))
-                        strong_in_px = int(box(inner_here_px_t, y, x, side_h, side_w))
-                        win_px = side_h * side_w * step * step * factor * factor
-                        extra_m = dict(
-                            valid_area_cm2=round(valid_px * px_area_cm2, 4),
-                            valid_area_cm2_exact=float(valid_px * px_area_cm2),
-                            inner_area_cm2=round(float(n) * cell_area_cm2, 4),
-                            strong_interior_px=strong_in_px,
-                            strong_interior_mm2=round(float(mass_sum) * CELL * CELL, 4),
-                            papyrus_gap_fraction=round(1.0 - (valid_px / win_px), 4) if win_px else 0.0,
-                            center_dist_cells=float(np.hypot((y + side_h / 2.0) - h / 2.0, (x + side_w / 2.0) - w / 2.0)),
-                        )
-                    if other is not None:
-                        hv = int(box(here_valid_t, y, x, side_h, side_w))
-                        sv = int(box(shared_valid_t, y, x, side_h, side_w))
-                        hp = int(box(here_px_t, y, x, side_h, side_w))
-                        op = int(box(other_px_t, y, x, side_h, side_w))
-                        if sv > 0 and sv * 2 >= hv:
-                            os_val = float(op / sv)
-                            hs_val = float(hp / sv)
-                        else:
-                            os_val = None
-                            hs_val = None
-                        rec = (float(share), y, x, os_val, hs_val, hp, op, sv, hv)
-                        out.append(rec + (extra_m,) if with_metrics else rec)
-                    else:
-                        rec = (float(share), y, x)
-                        out.append(rec + (extra_m,) if with_metrics else rec)
-                elif heavy is not None: heavy.append((float(share), y, x))
+    for y, x, n, sums in window_sums(empty, layers, side_h, side_w, jy, jx, surface):
+        if n * 2 < win_cells:
+            continue
+        if surface:
+            ink_px, area_px = map(int, sums[:2])
+            if not area_px:
+                continue
+            allowed = 4 * ink_px <= area_px
+            share = ink_px / area_px
+        else:
+            mass_sum = sums[0]
+            share = mass_sum / n
+            allowed = share <= HEAVY
+        if allowed:
+            extra_m = None
+            if with_metrics:
+                valid_px = int(box(held_px_all_t, y, x, side_h, side_w))
+                strong_in_px = ink_px if surface else int(sums[1])
+                win_px = side_h * side_w * step * step * factor * factor
+                extra_m = dict(
+                    valid_px=valid_px,
+                    valid_area_cm2=round(valid_px * px_area_cm2, 4),
+                    valid_area_cm2_exact=float(valid_px * px_area_cm2),
+                    inner_area_cm2=round(float(n) * cell_area_cm2, 4),
+                    strong_interior_px=strong_in_px,
+                    strong_interior_mm2=round(strong_in_px * (um / factor) ** 2 if surface
+                                              else float(mass_sum) * CELL * CELL, 4),
+                    papyrus_gap_fraction=round(1.0 - (valid_px / win_px), 4) if win_px else 0.0,
+                    center_dist_cells=float(np.hypot((y + side_h / 2.0) - h / 2.0, (x + side_w / 2.0) - w / 2.0)),
+                )
+                if surface:
+                    extra_m['usable_interior_px'] = area_px
+            if other is not None:
+                hv, sv, hp, op = map(int, sums[-4:])
+                if sv > 0 and sv * 2 >= hv:
+                    os_val = float(op / sv)
+                    hs_val = float(hp / sv)
+                else:
+                    os_val = None
+                    hs_val = None
+                rec = (float(share), y, x, os_val, hs_val, hp, op, sv, hv)
+                out.append(rec + (extra_m,) if with_metrics else rec)
+            else:
+                rec = (float(share), y, x)
+                out.append(rec + (extra_m,) if with_metrics else rec)
+        elif heavy is not None: heavy.append((float(share), y, x))
     return out, step
 
 
@@ -147,9 +200,22 @@ def _tie_key(r):
             str(r.get('unit', '')), int(r.get('piece', -1)), str(r.get('shape', 'square')))
 
 
+def rank_share(row):
+    if 'usable_interior_px' in row:
+        return Fraction(row['strong_interior_px'], row['usable_interior_px'])
+    return row['share']
+
+
+def has_ink(row):
+    # Preserve the historical HerculeX filter, including for enhanced pieces.
+    if 'piece' in row:
+        return round(float(row['share']), 4) > 0
+    return row.get('strong_interior_px', row['share']) > 0
+
+
 def choose(rows, taken=(), most=MOST, kind=lambda r: 0):
     """Best first, each at least 20 mm from every other on one axis, as HerculeX does. Up to `most` of each kind, so one kind cannot crowd out another."""
-    rows = sorted(rows, key=lambda r: (-r['agreed'], -r['share'], -r['x_mm'], -r['y_mm'])); kept = []; seen = [(t['x_mm'], t['y_mm']) for t in taken]; left = {kind(r): most or len(rows) for r in rows}
+    rows = sorted(rows, key=lambda r: (-r['agreed'], -rank_share(r), -r['x_mm'], -r['y_mm'])); kept = []; seen = [(t['x_mm'], t['y_mm']) for t in taken]; left = {kind(r): most or len(rows) for r in rows}
     for r in rows:
         if not any(left.values()): break
         if not left[kind(r)]: continue
@@ -159,6 +225,7 @@ def choose(rows, taken=(), most=MOST, kind=lambda r: 0):
 
 
 def _area_exact(r):
+    # Preserve historical reporting arithmetic. Only _budget_area controls eligibility.
     if 'valid_area_cm2_exact' in r:
         return float(r['valid_area_cm2_exact'])
     if 'valid_area_cm2' in r:
@@ -166,40 +233,55 @@ def _area_exact(r):
     return float(r.get('width_mm', 20)) * float(r.get('height_mm', 20)) / 100.0
 
 
-def _area_reported(r):
-    if 'valid_area_cm2' in r:
-        return float(r['valid_area_cm2'])
-    return round(_area_exact(r), 4)
+def _area_limit(value):
+    if value is None:
+        return None
+    if not math.isfinite(value) or value <= 0:
+        raise ValueError('max_area_cm2 must be a finite positive number')
+    return value if isinstance(value, Fraction) else Fraction(str(value))
 
 
-def _fits_budget(exact_sum, rep_sum, max_area_cm2):
-    if max_area_cm2 is None:
-        return True
-    return exact_sum <= max_area_cm2 + 1e-12 and rep_sum <= max_area_cm2 + 1e-12
+def _budget_area(row):
+    # Use the supported count including the rim. Python callers may instead
+    # provide an explicit unrounded area, or just dimensions as before.
+    if 'valid_px' in row and 'pixel_um' in row:
+        return row['valid_px'] * (Fraction(str(row['pixel_um'])) / 10000) ** 2
+    for field in ('valid_area_cm2_exact', 'valid_area_cm2'):
+        if field in row:
+            return Fraction(str(row[field]))
+    return Fraction(str(row.get('width_mm', 20))) * Fraction(str(row.get('height_mm', 20))) / 100
 
 
 def choose_rect(rows, taken=(), most=MOST, kind=lambda r: 0, score_fn=None, max_area_cm2=None):
     """Greedy non-overlapping selection for arbitrary rectangular windows using actual dimensions and shared coordinates.
     When `max_area_cm2` is given, enforces cumulative valid papyrus area <= `max_area_cm2` (avoiding rounding excess)."""
-    if max_area_cm2 is not None and not (np.isfinite(max_area_cm2) and max_area_cm2 > 0):
-        raise ValueError('max_area_cm2 must be a finite positive number')
-    sfn = score_fn or (lambda r: float(r['share']))
+    limit = _area_limit(max_area_cm2)
+    sfn = score_fn or rank_share
     ordered = sorted(rows, key=lambda r: (int(r.get('agreed', 0)), sfn(r), _tie_key(r)), reverse=True)
     kept = []; seen = list(taken); left = {kind(r): most or len(ordered) for r in ordered}
-    used_exact = 0.0; used_rep = 0.0
+    used = 0
     for r in ordered:
         if not any(left.values()): break
         if not left[kind(r)]: continue
-        if max_area_cm2 is not None and round(float(r['share']), 4) <= 0:
+        if max_area_cm2 is not None and not has_ink(r):
             continue
-        ae, ar = _area_exact(r), _area_reported(r)
-        if not _fits_budget(used_exact + ae, used_rep + ar, max_area_cm2):
+        area = _budget_area(r) if limit is not None else 0
+        if limit is not None and used + area > limit:
             continue
         if all(not overlaps(t, r) for t in seen):
             rc = dict(r, x_mm=round(float(r['x_mm']), 2), y_mm=round(float(r['y_mm']), 2))
             kept.append(rc); seen.append(rc); left[kind(r)] -= 1
-            used_exact += ae; used_rep += ar
+            used += area
     return kept
+
+
+def view_score(row):
+    # All views of one surface have the same pixel size.
+    if row.get('coord_frame') == 'surface' and 'strong_interior_px' in row:
+        return int(row['strong_interior_px'])
+    if 'strong_interior_mm2' in row:
+        return float(row['strong_interior_mm2'])
+    return float(row['share']) * float(row.get('width_mm', 20)) * float(row.get('height_mm', 20))
 
 
 def choose_views(rows, views, taken=(), max_area_cm2=None, score_fn=None, require_exact_views=False):
@@ -208,41 +290,39 @@ def choose_views(rows, views, taken=(), max_area_cm2=None, score_fn=None, requir
     Excludes duplicate physical coverage (including `taken`), enforces cumulative `max_area_cm2`,
     and allows fewer views if appropriate (unless `require_exact_views=True` and a compatible pair exists)."""
     if views not in (1, 2): raise ValueError('views must be 1 or 2')
-    if max_area_cm2 is not None and not (np.isfinite(max_area_cm2) and max_area_cm2 > 0):
-        raise ValueError('max_area_cm2 must be a finite positive number')
-    sfn = score_fn or (lambda r: float(r.get('strong_interior_mm2', r['share'] * float(r.get('width_mm', 20)) * float(r.get('height_mm', 20)))))
+    limit = _area_limit(max_area_cm2)
+    sfn = score_fn or view_score
     eligible = []
     for r in rows:
-        if round(float(r['share']), 4) <= 0: continue
-        ae, ar = _area_exact(r), _area_reported(r)
-        if not _fits_budget(ae, ar, max_area_cm2): continue
+        if not has_ink(r): continue
+        area = _budget_area(r) if limit is not None else 0
+        if limit is not None and area > limit: continue
         if any(overlaps(t, r) for t in taken): continue
-        eligible.append((float(sfn(r)), _tie_key(r), ae, ar, r))
+        eligible.append((sfn(r), _tie_key(r), area, r))
     if not eligible: return []
     eligible.sort(key=lambda item: (item[0], item[1]), reverse=True)
-    best_single_score, _, _, _, best_single = eligible[0]
+    best_single_score, _, _, best_single = eligible[0]
     if views == 1 or len(eligible) == 1:
         return [dict(best_single, x_mm=round(float(best_single['x_mm']), 2), y_mm=round(float(best_single['y_mm']), 2))]
     n = len(eligible)
     scores = [e[0] for e in eligible]
     ties = [e[1] for e in eligible]
-    areas_e = [e[2] for e in eligible]
-    areas_r = [e[3] for e in eligible]
-    cands = [e[4] for e in eligible]
+    areas = [e[2] for e in eligible]
+    cands = [e[3] for e in eligible]
     best_score = -float('inf') if require_exact_views else best_single_score
     best_sel = [best_single]
     best_pair_tie = None
     found_pair = False
-    eps = 1e-12
+    eps = 0 if all(isinstance(score, int) for score in scores) else 1e-12
     for i in range(n - 1):
         if scores[i] + scores[i + 1] < best_score - eps:
             break
-        si, aei, ari, ci, ti = scores[i], areas_e[i], areas_r[i], cands[i], ties[i]
+        si, ci, ti = scores[i], cands[i], ties[i]
         for j in range(i + 1, n):
             ps = si + scores[j]
             if ps < best_score - eps:
                 break
-            if not _fits_budget(aei + areas_e[j], ari + areas_r[j], max_area_cm2):
+            if limit is not None and areas[i] + areas[j] > limit:
                 continue
             if overlaps(ci, cands[j]):
                 continue
@@ -350,6 +430,29 @@ def caution(side):
     return '; '.join(say)
 
 
+def read_record(path, data=None):
+    """Reject nonstandard constants and numbers outside the finite float range."""
+    def finite(token):
+        number = float(token)
+        if not np.isfinite(number):
+            raise ValueError('non-finite number')
+        return number
+
+    try:
+        raw = path.read_bytes() if data is None else data
+        return json.loads(raw.decode('utf-8'),
+                          parse_float=finite, parse_constant=finite)
+    except ValueError as exc:
+        raise SystemExit(f'Invalid JSON in {path}: {exc}') from exc
+
+
+def result_json(record, indent):
+    try:
+        return json.dumps(record, indent=indent, allow_nan=False) + '\n'
+    except ValueError as exc:
+        raise SystemExit(f'Cannot save invalid JSON: {exc}') from exc
+
+
 def orient(pieces, folder):
     """Port of hx_sheet_orient: decides which pieces are shown mirrored and where they sit on the strip."""
     group, sides = {}, []
@@ -389,8 +492,9 @@ def prediction(path):
     shape = p.shape; p = p.squeeze() if p.ndim > 2 else p
     if p.ndim != 2 or not p.size: raise SystemExit(f'{path} has shape {shape}. Give one flat ink map, rows by columns; a layer or channel is never picked for you')
     kind = p.dtype.kind
-    if array and kind == 'f':                    # ink readers mark pixels off the papyrus as NaN, and may save float16
-        p = p.astype(np.float32)
+    if kind == 'f' and p.dtype.itemsize > 8:
+        p = p.astype(np.float64)
+    if array and kind == 'f':                    # ink readers mark pixels off the papyrus as NaN
         if np.isnan(p).all(): raise SystemExit(f'{path} holds no values at all, only NaN')
         low, top = np.nanmin(p), np.nanmax(p)
     else: low, top = p.min(), p.max()
@@ -407,9 +511,13 @@ def prediction(path):
     return p, float(np.iinfo(p.dtype).max)
 
 
+def preview_grey(values, peak):
+    return np.rint(np.nan_to_num(values.astype(np.float32)) * (255 / peak)).astype(np.uint8)
+
+
 def shown(path):
-    """The same ink map as an 8-bit picture: 0 stays black, certain ink is white, nothing is stretched."""
-    p, peak = prediction(path); return p if p.dtype == np.uint8 else np.rint(np.nan_to_num(p.astype(np.float32)) * (255 / peak)).astype(np.uint8)
+    """Compatibility view of the original prediction, without a surface mask."""
+    return preview_grey(*prediction(path))
 
 
 def faces(level, reader):
@@ -463,7 +571,31 @@ def herculex(level, reader=OWN, shape='square', enhanced=False, layout_bytes=Non
         raise SystemExit("This scan has HerculeX's plain ink pictures only. The Reader v3 sample filter does not apply, so Second Look has nothing to add.")
     if not any(any(d.glob('*/piece-*-taught.png')) for d in (folder, mine)): raise SystemExit(none)
     if not any(mine.glob('*/piece-*-taught.png')): raise SystemExit(f'the folder for {reader} holds no ink pictures: {mine}')
-    pieces = json.loads(layout_bytes.decode('utf-8'))['pieces']; rows = []; spots = []; notes = dict(pieces=0, passed=0, skipped=0, too_small=0, missing=0)
+    layout = read_record(level / 'sheet/layout.json', layout_bytes)
+    pieces = layout.get('pieces') if isinstance(layout, dict) else None
+    if not isinstance(pieces, list) or not pieces:
+        raise SystemExit('layout.json needs a nonempty pieces list')
+    exact_pieces = None
+    for index, piece in enumerate(pieces):
+        if (not isinstance(piece, dict) or not isinstance(piece.get('unit'), str)
+                or not piece['unit'].strip() or 'piece' not in piece
+                or isinstance(piece['piece'], bool)):
+            raise SystemExit('layout.json needs a unit and a non-Boolean piece identifier for each piece')
+        try:
+            if isinstance(piece['piece'], float):
+                # Recover the original numeric token before choosing a filename.
+                # Leave the ordinary float parsing of geometry and metadata alone.
+                if exact_pieces is None:
+                    exact_pieces = json.loads(layout_bytes.decode('utf-8'), parse_float=str)['pieces']
+                value = Decimal(exact_pieces[index]['piece'])
+                if value != value.to_integral_value():
+                    raise ValueError
+                piece['piece'] = int(value)
+            else:
+                int(piece['piece'])
+        except (ValueError, TypeError, OverflowError, InvalidOperation):
+            raise SystemExit('layout.json contains an invalid piece identifier') from None
+    rows = []; spots = []; notes = dict(pieces=0, passed=0, skipped=0, too_small=0, missing=0)
     too_short = 0
     own_sides = folder.is_dir(); sides = orient(pieces, folder if own_sides else mine)   # turned as HerculeX turns its own strip
     for p, side in zip(pieces, sides):
@@ -495,9 +627,9 @@ def herculex(level, reader=OWN, shape='square', enhanced=False, layout_bytes=Non
         if listed:
             use_shape = 'square'
             sh, sw, hmm, wmm = SHAPES['square']
-            over = []; found, step = windows(a >= STRONG, b != 0, p['um'], over, with_metrics=enhanced)
+            over = []; found, step = windows(a >= STRONG, b != 0, p['um'], over, with_metrics=True)
         else:
-            use_shape,found,step,over = grid(a>=STRONG,b!=0,p['um'],shape,enhanced)
+            use_shape,found,step,over = grid(a>=STRONG,b!=0,p['um'],shape,True)
             sh,sw,hmm,wmm=SHAPES[use_shape]
         if not found and not over:
             step_check = max(1,round(CELL/p['um']))
@@ -516,13 +648,19 @@ def herculex(level, reader=OWN, shape='square', enhanced=False, layout_bytes=Non
                 row['here'] = None
                 if side.get('written') and not listed: row['why'] = "this side's score is missing"
             if side.get('near' if side.get('written')=='far' else 'far') is None: row['other'] = None
+            # Python selectors also consume rows from calls without enhanced output.
+            m = item[-1]
+            row |= dict(coord_frame='sheet', valid_px=m['valid_px'],
+                        pixel_um=str(Fraction(str(p['um'])) * 1000))
             if enhanced or use_shape != 'square':
-                m = item[-1] if enhanced else {}
-                row |= dict(width_mm=wmm, height_mm=hmm, picture_w=size_w, picture_h=size_h, shape=use_shape, coord_frame='sheet', piece_area_mm2=round(float(p.get('area', 0.)), 2))
-                if m:
-                    row |= dict(valid_area_cm2=m['valid_area_cm2'], valid_area_cm2_exact=m['valid_area_cm2_exact'], strong_interior_px=m['strong_interior_px'], strong_interior_mm2=m['strong_interior_mm2'], center_dist_cells=m['center_dist_cells'])
-                if enhanced:
-                    row['checks'] = location_checks_herculex(seen_side if reader != OWN and not listed else side, gap_frac=m.get('papyrus_gap_fraction') if m else None)
+                row |= dict(width_mm=wmm, height_mm=hmm, picture_w=size_w, picture_h=size_h, shape=use_shape, piece_area_mm2=round(float(p.get('area', 0.)), 2))
+            if enhanced:
+                row |= dict(valid_area_cm2=m['valid_area_cm2'], valid_area_cm2_exact=m['valid_area_cm2_exact'],
+                            strong_interior_px=m['strong_interior_px'])
+            row['strong_interior_mm2'] = m['strong_interior_mm2']
+            if enhanced:
+                row['center_dist_cells'] = m['center_dist_cells']
+                row['checks'] = location_checks_herculex(seen_side if reader != OWN and not listed else side, gap_frac=m['papyrus_gap_fraction'])
             rows.append(row)
     if not notes['passed'] + notes['skipped'] and notes['missing']: raise SystemExit(none)
     if too_short > notes['too_small']: notes['too_short_including_small'] = too_short
@@ -564,38 +702,172 @@ def _check_other_alignment(p_path, q_path, what='other-side'):
                     raise SystemExit(f'alignment conflict: prediction and {what} TIFF {k} differ ({a:g} vs {b:g} pixels per cm)')
 
 
+def surface_grid(folder, maps):
+    """A mask can exclude a vertex, never reinstate a missing coordinate."""
+    import tifffile
+    paths = [folder / f'{axis}.tif' for axis in 'xyz']
+    try:
+        xyz = [tifffile.imread(path) for path in paths]
+    except Exception as exc:
+        raise SystemExit(f'cannot read x.tif, y.tif and z.tif in {folder}: {exc}') from exc
+    shape = xyz[0].shape
+    if len(shape) != 2 or not xyz[0].size or any(v.shape != shape for v in xyz):
+        raise SystemExit('x, y and z must be flat and the same shape')
+    ok = np.ones(shape, bool)
+    for path, v in zip(paths, xyz):
+        if v.dtype.kind not in 'uif' or not np.isfinite(v).all():
+            raise SystemExit(f'{path} contains non-finite or non-real coordinates')
+        ok &= v > 0
+
+    mask_path = folder / 'mask.tif'
+    masked = mask_path.exists() or mask_path.is_symlink()
+    if masked:
+        try:
+            with tifffile.TiffFile(mask_path) as tif:
+                if len(tif.pages) != 1:
+                    raise ValueError('expected one mask plane')
+                mask = tif.asarray()
+        except Exception as exc:
+            raise SystemExit(f'cannot read mask.tif: {exc}') from exc
+        if mask.shape != shape or mask.dtype.kind not in 'buif' or not np.isfinite(mask).all():
+            raise SystemExit(f'mask.tif must be one finite 2D grid matching XYZ {shape}, got {mask.shape}')
+        ok &= mask > 0
+        paths.append(mask_path)
+    # The grid may be coarser. Only compare orientation, never its pixel size.
+    orientations = {_tiff_meta(path).get('Orientation') for path in (*maps, *paths) if path is not None}
+    if len(orientations - {None}) > 1:
+        raise SystemExit('alignment conflict: TIFF orientations differ across prediction, XYZ or mask.tif')
+    return xyz, ok, masked
+
+
+def grid_index(pixel, size, vertices):
+    """Map an original pixel center to the assumed full-extent grid."""
+    return ((2 * pixel + 1) * vertices) // (2 * size)
+
+
+# Exactly 1/4 + (1/2) * 235/255. Its nearest binary64 value is the
+# first representable probability above the rational threshold.
+SURFACE_CUT = Fraction(255 + 2 * STRONG, 4 * 255)
+
+
+def strong_pixels(values, peak, cut):
+    if values.dtype.kind == 'u':
+        threshold = SURFACE_CUT if cut == float(SURFACE_CUT) else Fraction(str(cut))
+        return values >= math.ceil(int(peak) * threshold)
+    return values.astype(np.float64, copy=False) >= peak * cut
+
+
+def strong_blocks(blocks, count, peak, cut):
+    """Compare supported sums without letting reduction order decide a tie."""
+    if cut != float(SURFACE_CUT):  # custom thresholds supplied by Python callers
+        if blocks.dtype.kind == 'u':
+            # Compare integer sums against the same decimal cutoff as single
+            # pixels. Only distinct support counts need an exact ceiling.
+            sizes, index = np.unique(count, return_inverse=True)
+            target = int(peak) * Fraction(str(cut))
+            minimum = np.array([math.ceil(int(n) * target) for n in sizes])
+            return blocks.sum((1, 3), dtype=np.int64) >= minimum[index].reshape(count.shape)
+        return blocks.sum((1, 3), dtype=np.float64) >= count * (peak * cut)
+    num, den = SURFACE_CUT.numerator, SURFACE_CUT.denominator
+    if blocks.dtype.kind == 'u':
+        return blocks.sum((1, 3), dtype=np.int64) * den >= count * (num * int(peak))
+
+    # Bound the true sum between two integer sums. Scaling by a power of
+    # two is exact. Each truncation loses less than one unit. Keep enough
+    # headroom for the block size and the denominator in signed int64.
+    size = blocks.shape[1] * blocks.shape[3]
+    scale = 1 << (54 - size.bit_length())
+    lower = (blocks.astype(np.float64, copy=False) * scale).astype(np.int64).sum((1, 3))
+    target = count * (num * scale)
+    passed = lower * den >= target
+    uncertain = ~passed & ((lower + count) * den > target)
+    # Only borderline blocks need the exact binary fractions stored on disk.
+    if uncertain.any():
+        # Constant near-threshold predictions can fill an entire large map.
+        low = blocks.min((1, 3))
+        high = blocks.max((1, 3))
+        passed[uncertain & (low >= cut)] = True
+        uncertain &= (low < cut) & (high >= cut)
+    for y, x in zip(*np.nonzero(uncertain)):
+        mass = sum(Fraction(float(v)) for v in blocks[y, :, x, :].flat)
+        passed[y, x] = mass >= int(count[y, x]) * SURFACE_CUT
+    return passed
+
+
 def source_counts(p, peak, other, other_peak, ok, factor, cut):
-    """Count input pixels before averaging. Work by stripes to bound peak memory."""
+    """Compatibility wrapper for callers requesting counts without the maps."""
+    _, _, support, totals = surface_pixels(p, peak, other, other_peak, ok, factor, cut)
+    if factor == 1 and other is None:
+        support = (support[0].astype(np.uint16), *support[1:])
+    return support, totals
+
+
+def surface_pixels(p, peak, other, other_peak, ok, factor, cut):
+    """Pool only supported pixels. Retain original counts for area and paired comparisons."""
     h, w = p.shape
     H, W = h // factor, w // factor
-    gx = np.minimum(((np.arange(w)+.5)*ok.shape[1]/w).astype(int),ok.shape[1]-1)
+    gx = grid_index(np.arange(w), w, ok.shape[1])
+    held = np.empty((H, W), bool)
+    strong = np.empty_like(held)
     dtype = np.uint16 if factor <= 255 else np.uint32
-    arrays = [np.zeros((H,W),dtype=dtype) for _ in range(4 if other is not None else 1)]
+    n = 4 if other is not None else (1 if factor > 1 else 0)
+    arrays = [np.empty((H, W), dtype=dtype) for _ in range(n)]
     totals = [0]*5
-    for first in range(0,h,128*factor):
-        stop = min(first+128*factor,h)
-        gy = np.minimum(((np.arange(first,stop)+.5)*ok.shape[0]/h).astype(int),ok.shape[0]-1)
+    for first in range(0, h, 128*factor):
+        stop = min(first + 128*factor, h)
+        gy = grid_index(np.arange(first, stop), h, ok.shape[0])
         a = p[first:stop]
-        valid = ok[np.ix_(gy,gx)] & np.isfinite(a)
+        valid = ok[np.ix_(gy, gx)] & np.isfinite(a)
         masks = [valid]
+        if other is not None or factor == 1:
+            front = strong_pixels(a, peak, cut)
         if other is not None:
             b = other[first:stop]
             same = valid & np.isfinite(b)
-            front = a.astype(np.float32)/peak >= cut
-            masks.extend([same,front & same,(b.astype(np.float32)/other_peak >= cut) & same])
+            masks.extend([same, front & same, strong_pixels(b, other_peak, cut) & same])
             totals[4] += int((front & valid).sum())
-        rows = (stop-first)//factor
-        for i,mask in enumerate(masks):
+        for i, mask in enumerate(masks):
             totals[i] += int(mask.sum())
-            if rows:
-                reduced = mask[:rows*factor,:W*factor].reshape(rows,factor,W,factor).sum((1,3))
-                arrays[i][first//factor:first//factor+rows] = reduced
-    arrays.extend([None]*(4-len(arrays)))
-    return (*arrays,factor),totals
+
+        rows = (stop-first)//factor
+        if not rows:
+            continue
+        dest = slice(first//factor, first//factor + rows)
+
+        def blocks(values):
+            return values[:rows*factor, :W*factor].reshape(rows, factor, W, factor)
+
+        if factor == 1:
+            held[dest] = valid
+            strong[dest] = valid & front
+            for array, mask in zip(arrays, masks):
+                array[dest] = mask
+            continue
+
+        count = blocks(valid).sum((1, 3))
+        held[dest] = count * 2 > factor * factor
+        values = blocks(np.where(valid, a, 0))
+        strong[dest] = held[dest] & strong_blocks(values, count, peak, cut)
+        arrays[0][dest] = count
+        for array, mask in zip(arrays[1:], masks[1:]):
+            array[dest] = blocks(mask).sum((1, 3))
+    arrays.extend([None] * (4-n))
+    if not n:
+        arrays[0] = held
+    support = (*arrays, factor)
+    return strong, held, support, totals
 
 
-def surface(a, shape='square', enhanced=False):
-    import tifffile
+def window_center(p, xyz, ok, held, factor, cy, cx):
+    """Use the central source pixel, never snap across a gap to another point."""
+    mid = grid_index(cy, p.shape[0], ok.shape[0]), grid_index(cx, p.shape[1], ok.shape[1])
+    if not (ok[mid] and np.isfinite(p[cy, cx]) and held[cy // factor, cx // factor]):
+        return None
+    position = [round(float(v[mid]), 1) for v in xyz]
+    return position if min(position) > 0 else None
+
+
+def surface(a, shape='square', enhanced=False, preview=None, pixel_um=None):
     if not np.isfinite(a.um) or not a.um > 0: raise SystemExit('--um must be the size of one prediction pixel in microns')
     p, peak = prediction(a.prediction); f = max(1, int(round(9.4 / a.um)))   # near HerculeX's pixel size
     p2, peak2 = None, None
@@ -609,24 +881,21 @@ def surface(a, shape='square', enhanced=False):
         ct_crop = _load_ct_crop(a.ct_crop, p.shape, a.prediction)
         finite_pos = ct_crop[np.isfinite(ct_crop) & (ct_crop > 0)]
         ct_med = float(np.median(finite_pos)) if finite_pos.size else 0.0
-    try: x, y, z = [tifffile.imread(Path(a.tifxyz) / f'{n}.tif') for n in 'xyz']
-    except Exception as e: raise SystemExit(f'cannot read x.tif, y.tif and z.tif in {a.tifxyz}: {e}')
-    if x.ndim != 2 or not x.shape == y.shape == z.shape: raise SystemExit(f'x, y and z must be flat and the same shape, not {x.shape}, {y.shape}, {z.shape}')
-    ok = (x > 0) & (y > 0) & (z > 0); H, W = p.shape[0] // f, p.shape[1] // f
+    xyz, ok, masked = surface_grid(Path(a.tifxyz), (a.prediction, a.other_side, getattr(a, 'ct_crop', None)))
     if abs(p.shape[0] / p.shape[1] - ok.shape[0] / ok.shape[1]) > .01 * p.shape[0] / p.shape[1]: raise SystemExit(f'prediction {p.shape} and tifxyz {ok.shape} have different shapes; not stretched to fit')
-    blocks = lambda q: q[:H * f, :W * f].reshape(H, f, W, f)
-    def shrink(q, qpeak):
-        if q.dtype.kind == 'f' and np.isnan(q).any():   # NaN is off the papyrus: left out of the average and of the papyrus
-            count = blocks(~np.isnan(q)).sum((1, 3)); written = count * 2 > f * f
-            return blocks(np.nan_to_num(q)).sum((1, 3), dtype=np.float32) / np.maximum(count, 1) / qpeak, written
-        return blocks(q).mean((1, 3), dtype=np.float32) / qpeak, True
-    small, written = shrink(p, peak); cut = .25 + .5 * STRONG / 255
-    gy = np.minimum(((np.arange(H) + .5) * f * ok.shape[0] / p.shape[0]).astype(int), ok.shape[0] - 1); gx = np.minimum(((np.arange(W) + .5) * f * ok.shape[1] / p.shape[1]).astype(int), ok.shape[1] - 1)
-    held = ok[np.ix_(gy, gx)] & written; strong = held & (small >= cut); um = a.um * f / 1000; over = []; other_strong = None; held2 = None
-    notes = dict(pieces=1, width_mm=round(p.shape[1] * a.um / 1000, 1), height_mm=round(p.shape[0] * a.um / 1000, 1))
-    support = None
-    if p2 is not None or enhanced:
-        support, counts = source_counts(p, peak, p2, peak2, ok, f, cut)
+    cut = float(SURFACE_CUT)
+    strong, held, support, counts = surface_pixels(p, peak, p2, peak2, ok, f, cut)
+    if preview is not None:
+        # Keep precisely the map and vertex validity used for ranking.
+        preview.update(p=p, peak=peak, ok=ok)
+    um = a.um * f / 1000
+    other_strong = None
+    notes = dict(pieces=1, width_mm=round(p.shape[1] * a.um / 1000, 1), height_mm=round(p.shape[0] * a.um / 1000, 1),
+                 usable_source_px=counts[0], surface_status='usable' if counts[0] else 'no_usable_papyrus',
+                 corner_rule='gap_free_windows_only',
+                 coordinate_rule='any zero or negative XYZ component means missing',
+                 surface_mask='mask.tif (positive values only)' if masked else 'none',
+                 surface_alignment='unverified (full extent and matching orientation assumed)')
     if p2 is not None:
         other_strong = True  # paired measurements come from original shared pixels
         held_n, shared_n, hp_all, op_all, front_all = counts
@@ -635,23 +904,27 @@ def surface(a, shape='square', enhanced=False):
         comparable = shared_n > 0 and shared_n*2 >= held_n
         notes['this_side'] = round(hp_all/shared_n,4) if comparable else None
         notes['other_side'] = round(op_all/shared_n,4) if comparable else None
+        notes.update(here_strong_px=hp_all if comparable else None,
+                     other_strong_px=op_all if comparable else None, shared_px=shared_n)
         notes['other_side_alignment'] = 'unverified (same shape only)'
     if ct_crop is not None:
         notes['ct_crop_alignment'] = 'unverified (same shape only)'
-    use_shape,found,step,over=grid(strong,held,um,shape,enhanced,other_strong,held2,support)
+    # Even the plain square needs both counts for eligibility and exact ranking.
+    use_shape, found, step, over = grid(strong, held, um, shape, True, other_strong, support=support)
     sh,sw,hmm,wmm=SHAPES[use_shape]
     if held.shape[0] // step < sh or held.shape[1] // step < sw: notes['too_small'] = 1
     rows = []
     for item in found:
         share, r, c = item[:3]
-        q = slice(r * step, (r + sh) * step), slice(c * step, (c + sw) * step); g = np.zeros_like(ok); ys, xs = np.unique(gy[q[0]]), np.unique(gx[q[1]]); g[np.ix_(ys, xs)] = True; g &= ok
-        mid = np.argwhere(g); mid = mid[np.abs(mid - mid.mean(0)).sum(1).argmin()]
         pw, ph = sw * step * f, sh * step * f
-        row = dict(share=share, agreed=0, normal=False, why='plain surface, no HerculeX piece record', warning='no side or scrambled check on a plain surface', x_mm=c * CELL, y_mm=r * CELL, picture_x=c * step * f, picture_y=r * step * f, picture_side=pw, mirrored=False, upside_down=False, um=a.um,
-                   scroll_xyz=[round(float(v[tuple(mid)]), 1) for v in (x, y, z)], ink=str(a.prediction), scan='')
+        row = dict(share=share, usable_interior_px=item[-1]['usable_interior_px'],
+                   strong_interior_px=item[-1]['strong_interior_px'], agreed=0, normal=False, why='plain surface, no HerculeX piece record', warning='no side or scrambled check on a plain surface', x_mm=c * CELL, y_mm=r * CELL, picture_x=c * step * f, picture_y=r * step * f, picture_side=pw, mirrored=False, upside_down=False, um=a.um,
+                   scroll_xyz=window_center(p, xyz, ok, held, f, r * step * f + ph // 2, c * step * f + pw // 2), ink=str(a.prediction), scan='')
         other_info = None
         if a.other_side is not None:
             other_share, here_shared_share, hp, op, sv, hv = item[3:9]
+            row.update(here_strong_px=hp if other_share is not None else None,
+                       other_strong_px=op if other_share is not None else None, shared_px=sv)
             comp = float(sv / hv) if hv > 0 else 0.
             warn = ['no scrambled check on a plain surface', 'reverse alignment unverified (same shape only)']
             if other_share is None:
@@ -674,6 +947,13 @@ def surface(a, shape='square', enhanced=False):
                     warn.append(msg); detail += f'; {msg}'
                 row |= dict(warning='; '.join(warn), here=round(here_shared_share, 4), other=round(other_share, 4), comparable=round(comp, 4), other_alignment='unverified (same shape only)')
                 other_info = dict(other=round(other_share, 4), here=round(here_shared_share, 4), comparable=round(comp, 4), alignment='unverified (same shape only)', detail=detail)
+        if row['scroll_xyz'] is None:
+            row['scroll_xyz_status'] = 'withheld'
+            position = 'window center withheld (no usable position)'
+        else:
+            row['scroll_xyz_status'] = 'unverified'
+            position = 'approximate window center'
+        row['warning'] += f'; {position}, surface alignment unverified, no ink localization'
         ct_info = None
         if ct_crop is not None:
             sub_ct = ct_crop[row['picture_y']:row['picture_y'] + ph, row['picture_x']:row['picture_x'] + pw]
@@ -685,19 +965,37 @@ def surface(a, shape='square', enhanced=False):
             ct_info = dict(void_fraction=round(void_frac, 4), dark_crack_fraction=round(dark_frac, 4), alignment='unverified (same shape only)', detail=ct_detail)
             if void_frac > 0.15 or dark_frac > 0.15:
                 row['warning'] = '; '.join(filter(None, [row['warning'], f'aligned CT crop shows possible crack or void here (void {void_frac:.0%}, dark {dark_frac:.0%})']))
+        m = item[-1]
+        row |= dict(coord_frame='surface', valid_px=m['valid_px'], pixel_um=pixel_um or str(a.um))
         if enhanced or use_shape != 'square' or ct_crop is not None:
-            m = item[-1] if enhanced else {}
-            row |= dict(width_mm=wmm, height_mm=hmm, picture_w=pw, picture_h=ph, shape=use_shape, coord_frame='surface', piece_area_mm2=round(float(p.shape[0] * p.shape[1] * (a.um / 1000.0) ** 2), 2))
-            if m:
-                row |= dict(valid_area_cm2=m['valid_area_cm2'], valid_area_cm2_exact=m['valid_area_cm2_exact'], strong_interior_px=m['strong_interior_px'], strong_interior_mm2=m['strong_interior_mm2'], center_dist_cells=m['center_dist_cells'])
+            row |= dict(width_mm=wmm, height_mm=hmm, picture_w=pw, picture_h=ph, shape=use_shape, piece_area_mm2=round(float(p.shape[0] * p.shape[1] * (a.um / 1000.0) ** 2), 2))
+            if enhanced:
+                row |= dict(valid_area_cm2=m['valid_area_cm2'], valid_area_cm2_exact=m['valid_area_cm2_exact'], strong_interior_mm2=m['strong_interior_mm2'], center_dist_cells=m['center_dist_cells'])
             if enhanced or ct_crop is not None:
-                row['checks'] = location_checks_surface(other_info, ct_info, gap_frac=m.get('papyrus_gap_fraction') if m else None)
+                row['checks'] = location_checks_surface(other_info, ct_info, gap_frac=m['papyrus_gap_fraction'] if enhanced else None)
         rows.append(row)
     return rows, too_heavy([(s, c * CELL, r * CELL) for s, r, c in over], notes)
 
 
-def pictures(rows, out, count, around=5):
-    """Ink picture and papyrus side by side, unedited, with 5 mm of surroundings and the place outlined."""
+def surface_crop(bounds, p, peak, ok):
+    """Mark missing input in magenta. Keep off-image padding black."""
+    left, top, right, bottom = bounds
+    h, w = p.shape
+    y0, y1 = max(0, top), min(h, bottom)
+    x0, x1 = max(0, left), min(w, right)
+    gy = grid_index(np.arange(y0, y1), h, ok.shape[0])
+    gx = grid_index(np.arange(x0, x1), w, ok.shape[1])
+    values = p[y0:y1, x0:x1]
+    valid = ok[np.ix_(gy, gx)] & np.isfinite(values)
+    image = np.zeros((bottom-top, right-left, 3), 'u1')
+    tile = image[y0-top:y1-top, x0-left:x1-left]
+    tile[:] = preview_grey(values, peak)[..., None]
+    tile[~valid] = (255, 0, 255)
+    return image
+
+
+def pictures(rows, out, count, around=5, preview=None):
+    """Close views with 5 mm of surroundings and the place outlined."""
     kept = {}
     for i, r in enumerate(rows[:count], 1):
         pad = round(around * 1000 / r['um'])
@@ -705,12 +1003,22 @@ def pictures(rows, out, count, around=5):
         ph = int(r.get('picture_h', r['picture_side']))
         tiles = []
         for path in filter(None, (r['ink'], r['scan'])):
-            if not r['scan'] and path not in kept: kept[path] = Image.fromarray(shown(path))   # surface mode: the same reading as the ranking
-            im = kept[path] if path in kept else Image.open(path).convert('L')
-            b = [r['picture_x'] - pad, r['picture_y'] - pad, r['picture_x'] + pw + pad, r['picture_y'] + ph + pad]; c = im.crop(b)   # outside the picture stays black
-            if r.get('mirrored'): c = c.transpose(Image.Transpose.FLIP_LEFT_RIGHT)
-            if r.get('upside_down'): c = c.transpose(Image.Transpose.FLIP_TOP_BOTTOM)
-            v = np.asarray(c.convert('RGB')).copy(); t = max(2, min(pw, ph) // 300)
+            x, y = r['picture_x'], r['picture_y']
+            bounds = (x - pad, y - pad, x + pw + pad, y + ph + pad)
+            if preview is not None:
+                v = surface_crop(bounds, **preview)
+            else:
+                if not r['scan']:
+                    # Legacy surface callers have the prediction path only.
+                    if path not in kept:
+                        kept[path] = Image.fromarray(shown(path))
+                    c = kept[path].crop(bounds)
+                else:
+                    c = Image.open(path).convert('L').crop(bounds)
+                if r.get('mirrored'): c = c.transpose(Image.Transpose.FLIP_LEFT_RIGHT)
+                if r.get('upside_down'): c = c.transpose(Image.Transpose.FLIP_TOP_BOTTOM)
+                v = np.asarray(c.convert('RGB')).copy()
+            t = max(2, min(pw, ph) // 300)
             v[pad - t:pad, pad - t:pad + pw + t] = (255, 170, 0)
             v[pad + ph:pad + ph + t, pad - t:pad + pw + t] = (255, 170, 0)
             v[pad - t:pad + ph + t, pad - t:pad] = (255, 170, 0)
@@ -719,7 +1027,7 @@ def pictures(rows, out, count, around=5):
         Image.fromarray(np.concatenate(tiles, 1)).save(out / f"place-{i:02d}.png")
 
 
-VERSION = '0.1.1'
+VERSION = '0.2.0'
 
 
 def is_result(name):
@@ -747,7 +1055,7 @@ def existing_outputs(folder):
         if x.is_symlink() or not x.is_file():
             raise SystemExit(f'Refusing link or non-file in results: {x.name}')
     if manifest.exists():
-        try: own = json.loads(manifest.read_text()).get('tool') == 'second-look'
+        try: own = read_record(manifest).get('tool') == 'second-look'
         except (OSError,ValueError,AttributeError): own = False
         if not own: raise SystemExit('Unrelated run.json found. Choose another folder.')
     return named
@@ -758,13 +1066,13 @@ def check_previous(folder,previous):
     manifest=folder/'run.json'
     if not manifest.exists():
         raise SystemExit('The results or other files here have no run.json. Choose a new folder to keep them safe.')
-    info=json.loads(manifest.read_text())
+    info=read_record(manifest)
     actual={x.name:hashlib.sha256(x.read_bytes()).hexdigest() for x in previous if x!=manifest}
     if not actual or info.get('files')!=actual:
         raise SystemExit('Unrecognized or changed results. Choose a new folder to preserve those files.')
 
 
-def commit_outputs(args, dest, previous, layout_sha256=None):
+def commit_outputs(args, dest, previous, layout_sha256=None, mask=None):
     """Stage the whole run first. Back up affected files and restore on a failed move."""
     temp = args.out
     identifier = dict(tool='second-look',version=VERSION,mode=args.mode,
@@ -783,11 +1091,12 @@ def commit_outputs(args, dest, previous, layout_sha256=None):
         identifier.update(scroll=path.parent.name,scan=path.name,
                           layout_sha256=layout_sha256 or current_sha)
     else:
-        identifier.update(surface=args.tifxyz.resolve().name,prediction=args.prediction.name,
+        identifier.update(surface_calculation='supported-counts-v3', mask=mask,
+                          surface=args.tifxyz.resolve().name,prediction=args.prediction.name,
                           reverse=args.other_side.name if args.other_side else None,
                           ct=args.ct_crop.name if args.ct_crop else None)
     identifier['files']={p.name:hashlib.sha256(p.read_bytes()).hexdigest() for p in temp.iterdir() if is_result(p.name)}
-    (temp/'run.json').write_text(json.dumps(identifier,indent=2)+'\n')
+    (temp/'run.json').write_text(result_json(identifier, 2))
     if set(existing_outputs(dest))!=set(previous): raise SystemExit('Output folder changed. Choose a new folder.')
     check_previous(dest,previous)
     moved=[]; published=[]
@@ -805,24 +1114,39 @@ def commit_outputs(args, dest, previous, layout_sha256=None):
             raise
 
 
+def measured_number(text):
+    # Let argparse validate the number, but retain its decimal spelling
+    # until the budget comparison. Geometry and reports still use floats.
+    float(text)
+    return text
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter); sub = ap.add_subparsers(dest='mode', required=True)
     h = sub.add_parser('herculex'); h.add_argument('level', type=Path); h.add_argument('--reader', default=OWN, help='whose saved ink to look through on the pieces left out: reader-v3 (default), reader-pu-bhand or studio')
-    s = sub.add_parser('surface'); s.add_argument('--prediction', type=Path, required=True); s.add_argument('--other-side', type=Path, help='ink map read from the opposite direction on the same surface'); s.add_argument('--ct-crop', type=Path, help='aligned 2D CT crop (same shape as prediction) for local crack check'); s.add_argument('--tifxyz', type=Path, required=True); s.add_argument('--um', type=float, required=True, help='microns per prediction pixel')
+    s = sub.add_parser('surface'); s.add_argument('--prediction', type=Path, required=True); s.add_argument('--other-side', type=Path, help='ink map read from the opposite direction on the same surface'); s.add_argument('--ct-crop', type=Path, help='aligned 2D CT crop (same shape as prediction) for local crack check'); s.add_argument('--tifxyz', type=Path, required=True); s.add_argument('--um', type=measured_number, required=True, help='microns per prediction pixel')
     for q in (h, s):
         q.add_argument('--replace', action='store_true', help='replace only prior Second Look results in the output folder')
         q.add_argument('--out', type=Path, required=True)
         q.add_argument('--pictures', type=int, default=0, help='save this many close views')
         q.add_argument('--shape', choices=['square', 'strip', 'small-square', 'auto'], default='square', help='extra window shape: square (20x20 mm, default), strip (20x10 mm), small-square (10x10 mm), or auto (square, else strip when a square cannot fit)')
         q.add_argument('--views', type=int, choices=[1, 2], default=None, help='optional budget mode: choose the best 1 or 2 compatible extra views by total strong interior ink')
-        q.add_argument('--max-area-cm2', type=float, default=None, help='optional maximum total valid papyrus area in cm^2 for chosen extra views')
+        q.add_argument('--max-area-cm2', type=measured_number, default=None, help='optional maximum total valid papyrus area in cm^2 for chosen extra views')
         q.add_argument('--checks', action='store_true', help='include explicit per-location check status (reverse reading, CT crack check, scrambled depth) in output')
     a = ap.parse_args()
+    if a.mode == 'surface':
+        pixel_um, a.um = a.um, float(a.um)
+    limit = a.max_area_cm2
+    if limit is not None:
+        a.max_area_cm2 = float(limit)
     if a.pictures < 0: raise SystemExit('--pictures must be 0 or more')
     if a.max_area_cm2 is not None and not (np.isfinite(a.max_area_cm2) and a.max_area_cm2 > 0):
         raise SystemExit('--max-area-cm2 must be a finite positive number')
+    if limit is not None:
+        limit = Fraction(limit)
     if a.out.exists() and not a.out.is_dir(): raise SystemExit(f'{a.out} is a file. Give a folder for the results')
     enhanced = (a.shape != 'square') or (a.views is not None) or (a.max_area_cm2 is not None) or a.checks or (getattr(a, 'ct_crop', None) is not None)
+    preview = {} if a.mode == 'surface' and a.pictures else None
     layout_bytes = None
     layout_sha256 = None
     if a.mode == 'herculex':
@@ -833,7 +1157,7 @@ def main():
         layout_sha256 = hashlib.sha256(layout_bytes).hexdigest()
         rows, notes = herculex(a.level, a.reader, shape=a.shape, enhanced=enhanced, layout_bytes=layout_bytes)
     else:
-        rows, notes = surface(a, shape=a.shape, enhanced=enhanced)
+        rows, notes = surface(a, shape=a.shape, enhanced=enhanced, preview=preview, pixel_um=pixel_um)
     try: a.out.mkdir(parents=True, exist_ok=True)
     except OSError as e: raise SystemExit(f'cannot make the folder {a.out}: {e.strerror}')
     dest = a.out
@@ -846,7 +1170,7 @@ def main():
         normal = choose([r for r in rows if r['normal']])
         extra_pool = [r for r in rows if not r['normal']]
         if a.views is not None:
-            extra = choose_views(extra_pool, a.views, taken=normal, max_area_cm2=a.max_area_cm2)
+            extra = choose_views(extra_pool, a.views, taken=normal, max_area_cm2=limit)
             notes['selection_mode'] = f'views-{a.views}'
             sel_area = sum(_area_exact(r) for r in extra)
             notes['selected_area_cm2'] = round(sel_area, 4)
@@ -855,8 +1179,12 @@ def main():
                 notes['unused_area_cm2'] = round(max(0.0, a.max_area_cm2 - sel_area), 4)
             if a.shape != 'square': notes['shape'] = a.shape
         elif enhanced and (a.shape != 'square' or a.max_area_cm2 is not None):
-            extra = choose_rect(extra_pool, normal, kind=lambda r: bool(r['warning']), max_area_cm2=a.max_area_cm2)
-            found = len(extra); extra = [r for r in extra if round(r['share'], 4) > 0]
+            extra = choose_rect(extra_pool, normal, kind=lambda r: bool(r['warning']), max_area_cm2=limit)
+            if a.mode == 'surface':
+                # Rectangle selection keeps the upper-left alternative at a tie.
+                # List surviving ties in the default rightmost-first order.
+                extra.sort(key=lambda r: (rank_share(r), r['x_mm'], r['y_mm']), reverse=True)
+            found = len(extra); extra = [r for r in extra if has_ink(r)]
             if found > len(extra): notes['no_strong_ink'] = found - len(extra)
             if a.max_area_cm2 is not None:
                 sel_area = sum(_area_exact(r) for r in extra)
@@ -866,27 +1194,47 @@ def main():
             if a.shape != 'square': notes['shape'] = a.shape
         else:
             extra = choose(extra_pool, normal, kind=lambda r: bool(r['warning']))   # up to 40 without a warning and 40 with one
-            found = len(extra); extra = [r for r in extra if round(r['share'], 4) > 0]   # HerculeX's own list above is left as it is
+            found = len(extra); extra = [r for r in extra if has_ink(r)]   # HerculeX's own list above is left as it is
             if found > len(extra): notes['no_strong_ink'] = found - len(extra)
-        drop_keys = {'ink', 'scan', 'agreed', 'coord_frame', 'piece_area_mm2', 'center_dist_cells'}
+        drop_keys = {'pixel_um', 'valid_px', 'ink', 'scan', 'agreed', 'coord_frame', 'piece_area_mm2', 'center_dist_cells'}
+        if a.mode == 'herculex' and not enhanced:
+            drop_keys.add('strong_interior_mm2')
         def clean(r):
             base = {k: (round(v, 4) if k == 'share' else v) for k, v in r.items() if k not in drop_keys}
             if 'width_mm' not in base: base['width_mm'] = 20
             if 'height_mm' not in base: base['height_mm'] = 20
             return base
-        (a.out / 'second-look.json').write_text(json.dumps(dict(tool='second-look', version=2, mode=a.mode, summary=notes | dict(normal=len(normal), second_look=len(extra)), normal=[clean(r) for r in normal], second_look=[clean(r) for r in extra]), indent=1) + '\n')
+        report = dict(tool='second-look', version=3 if a.mode == 'surface' else 2, mode=a.mode,
+                      summary=notes | dict(normal=len(normal), second_look=len(extra)),
+                      normal=[clean(r) for r in normal], second_look=[clean(r) for r in extra])
+        (a.out / 'second-look.json').write_text(result_json(report, 1))
         keys = ['share', 'why', 'warning', 'here', 'other', 'written', 'scrambled', 'unit', 'piece', 'x_mm', 'y_mm', 'picture_x', 'picture_y', 'picture_side', 'mirrored', 'upside_down', 'scroll_xyz']   # the same columns every time, blank where one does not apply
         if 'other_side_comparable' in notes: keys = keys[:5] + ['comparable'] + keys[5:]
         if enhanced:
             keys = keys + ['shape', 'width_mm', 'height_mm', 'picture_w', 'picture_h', 'valid_area_cm2', 'strong_interior_px']
+        if a.mode == 'surface':
+            keys.append('surface_v3_status')
         with open(a.out / 'second-look.csv', 'w', newline='') as f:
-            w = csv.DictWriter(f, ['rank'] + keys, extrasaction='ignore'); w.writeheader(); w.writerows(dict(clean(r), rank=i) for i, r in enumerate(extra, 1))
-        if a.pictures: pictures(extra, a.out, a.pictures)
-        commit_outputs(a, dest, previous, layout_sha256=layout_sha256)
+            w = csv.DictWriter(f, ['rank'] + keys, extrasaction='ignore')
+            w.writeheader()
+            if notes.get('usable_source_px') == 0:
+                w.writerow(dict(surface_v3_status=notes['surface_status']))
+            for i, r in enumerate(extra, 1):
+                record = dict(clean(r), rank=i)
+                if a.mode == 'surface':
+                    record['surface_v3_status'] = notes['surface_status']
+                w.writerow(record)
+        if a.pictures: pictures(extra, a.out, a.pictures, preview=preview)
+        commit_outputs(a, dest, previous, layout_sha256=layout_sha256,
+                       mask='mask.tif' if notes.get('surface_mask', 'none') != 'none' else None)
     finally:
         staging.cleanup()
     a.out = dest
     print(f"normal list {len(normal)} places, second look {len(extra)} more. {notes}")
+    if notes.get('usable_source_px') == 0:
+        print('No usable papyrus. Check the grid, mask and prediction coverage.')
+    if preview and extra:
+        print('Magenta marks excluded surface pixels in the close views.')
     count = lambda n: f"{n} place{'' if n == 1 else 's'}"
     short = notes.get('too_short_including_small',notes.get('too_small',0))
     if short:
@@ -906,7 +1254,7 @@ def main():
         if notes['other_side'] is None or notes['this_side'] is None:
             print(f"Whole-map strong ink: could not compare sides (not comparable: {comp_pct} shared valid papyrus, need at least {MIN_OVERLAP:.0%}; this side alone {notes.get('this_side_all')}; reverse alignment unverified, same shape only).")
         else:
-            stronger = ' The other side is stronger overall on shared valid papyrus, check which side the ink is on.' if notes['other_side'] > notes['this_side'] else ''
+            stronger = ' The other side is stronger overall on shared valid papyrus, check which side the ink is on.' if notes['other_strong_px'] > notes['here_strong_px'] else ''
             print(f"Whole-map strong ink: this side {notes['this_side']:.4f}, other side {notes['other_side']:.4f} (on {comp_pct} shared valid papyrus; reverse alignment unverified, same shape only).{stronger}")
     for i, r in enumerate(extra[:10], 1): print(f"  {i:2d}. {('piece %d' % r['piece']) if 'piece' in r else 'surface'}, share {r['share']:.3f}: {r['why']}" + (f". WARNING: {r['warning']}" if r['warning'] else ''))
     if len(extra) > 10: print(f"  {len(extra) - 10} more in {a.out / 'second-look.csv'}")

@@ -1,6 +1,6 @@
 # Second Look for HerculeX
 
-> A CPU-only Python command-line tool that suggests more places to read on unwrapped Herculaneum papyrus, using ink pictures that are already saved. It works on a finished HerculeX scan, or on any tifxyz surface with one flat ink prediction. MIT licensed code. Version 0.1.1.
+> A CPU-only Python command-line tool that suggests more places to read on unwrapped Herculaneum papyrus, using ink pictures that are already saved. It works on a finished HerculeX scan, or on any tifxyz surface with one flat ink prediction. MIT licensed code. Version 0.2.0.
 
 Who it is for: researchers and Vesuvius Challenge entrants who already have HerculeX output or an ink prediction and want more places worth inspecting, especially when the suggestion list is short or empty.
 

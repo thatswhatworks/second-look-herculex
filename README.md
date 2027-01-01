@@ -6,6 +6,8 @@ Second Look for HerculeX helps Vesuvius Challenge researchers find more places t
 
 Your original suggestions stay first and unchanged. Each additional entry includes coordinates, explains why the piece was set aside and lists any warnings.
 
+**New in 0.2.0.** Surface mode now counts only usable papyrus, reports an approximate window center and writes results in file format 3. On a plain surface, suggestions and coordinates can differ from v0.1.1. HerculeX scan results keep file format 2. Some malformed inputs that earlier versions accepted are now refused. [See what changed](CHANGELOG.md). To reproduce v0.1.1 results exactly, use the [v0.1.1 release](https://github.com/thatswhatworks/second-look-herculex/releases/tag/v0.1.1).
+
 **New in 0.1.1.** [Open your results in HerculeX](#open-the-places-in-herculexs-viewer) to see why each piece was skipped and any warning as you move between places. This works on a finished scan with a HerculeX sheet page. The interactive example below is a separate exercise.
 
 **[Try the interactive example](https://thatswhatworks.github.io/second-look-herculex/) · [See one real result](#what-one-real-scan-showed) · [Run the example in Google Colab](https://colab.research.google.com/github/thatswhatworks/second-look-herculex/blob/main/demo.ipynb) · [Use it on your HerculeX scan](#use-it-on-your-own-herculex-scan) · [Use it on an ink-sdk run](#use-it-on-an-ink-sdk-run)**
@@ -160,7 +162,7 @@ Two pieces hold 92% of the marks, so this small example does not show which tool
 
 ### PHerc. 306B: a miss in surface mode
 
-I also ran the [surface mode](#use-it-on-another-ink-map) on one real surface, PHerc. 306B, using another team's public ink map. **By a rule set before the run, it missed:** its first place covered 23% of the published letter box, against 28% for an average place. It did land on the brightest part of the lower line.
+I also ran the [surface mode](#use-it-on-another-ink-map) on one real surface, PHerc. 306B, using another team's public ink map. **By a rule set before the run, it missed:** its first place covered 23% of the published letter box, against 28% for an average place. It did land on the brightest part of the lower line. Version 0.2.0 gives the same two places on this surface.
 
 The 306B files are not included here: [surface](https://github.com/SirProdigle/pherc0306b-first-letters) and [ink map](https://huggingface.co/datasets/Prodigle/pherc0306b-first-letters), data CC BY-NC 4.0, with credit to the 306B team, the Vesuvius Challenge and Domenico Russo (Reader v3).
 
@@ -225,7 +227,7 @@ Second Look reads HerculeX's saved `sheet/layout.json` and `faces/level-0/UNIT/p
 - `second-look.json`: the normal list, then the extra places, best first.
 - `second-look.csv` holds the extra places, one per line. Optional modes add columns.
 - `place-01.png` and following pictures show upright close views.
-- `run.json` identifies the tool version, mode, reader or supplied input names, options, output checksums and time. It records folder names including the scroll and scan in HerculeX mode. Keep it private when reporting results. The `version` number in `second-look.json` identifies its file format.
+- `run.json` identifies the tool version, mode, reader or supplied input names, options, output checksums and time. It records folder names including the scroll and scan in HerculeX mode. Keep it private when reporting results. The `version` number in `second-look.json` identifies its file format. HerculeX results stay at version 2. Surface results use version 3, including runs with no suggestions. Check for a null `scroll_xyz` before unpacking three coordinates. Layouts and replacement manifests must be UTF-8 JSON without a byte order mark or non-finite numbers. In HerculeX mode, the layout needs at least one piece. Each piece needs a nonblank unit name and an integer identifier. Integer strings are accepted. Booleans and fractional numbers are rejected. Piece numbers are checked against the original JSON digits before a file is chosen. `viewer_page.py` can still skip records it cannot use.
 
 ### Optional experiments
 
@@ -299,7 +301,9 @@ The helper checks the saved records. It cannot tell whether every image tile is 
 <details>
 <summary><b>Every field in the results</b></summary>
 
-The default CSV always has the same columns. `--other-side` adds `comparable`. Shape, view, area, check and CT options can append shape, dimensions, valid area and strong pixel count. Missing values are blank. JSON also holds check details and unrounded area in enhanced modes.
+Surface CSV files carry a `surface_v3_status` column, even on an empty list. A ranked row says `usable`. If no input pixels are usable, a single status row says `no_usable_papyrus` and its rank is blank. Count only ranked rows as suggestions. A usable but quiet map has just the header. In JSON, check `summary.surface_status` and `summary.usable_source_px` for coverage before pooling or window filtering. A positive count alone does not guarantee a large enough window. Surface `run.json` adds `surface_calculation` (`supported-counts-v3`) and `mask` (`mask.tif` or null). HerculeX CSV is unchanged.
+
+The default columns are fixed within each mode. `--other-side` adds `comparable`. Shape, view, area, check and CT options can append shape, dimensions, valid area and strong pixel count. Missing values are blank. JSON also holds check details and unrounded area in enhanced modes.
 
 | Field | Meaning |
 |---|---|
@@ -315,7 +319,7 @@ The default CSV always has the same columns. `--other-side` adds `comparable`. S
 | `picture_x`, `picture_y`, `picture_side` | The place in the **saved** picture, in its own pixels, before any turning. |
 | `mirrored`, `upside_down` | How the saved picture must be turned to stand upright. The close views are already turned. |
 | `um` | Pixel size in microns (JSON only). |
-| `scroll_xyz` | Scroll coordinates near the middle of the place (surface mode only). |
+| `scroll_xyz` | Approximate window center in surface mode. A blank CSV field or JSON `null` means the position was withheld. The score applies to the window as a whole. |
 
 </details>
 
@@ -327,8 +331,14 @@ The default CSV always has the same columns. `--other-side` adds `comparable`. S
 python second_look.py surface --prediction prediction.tif --tifxyz surface_folder --um 2.401 --out second-look --pictures 5
 ```
 
-- **Prediction:** one flat TIFF or `.npy` file, rows by columns, higher means more ink. Use uint8 (0 to 255), uint16 (0 to 65535) or decimal values from 0 to 1. In a `.npy` file, NaN means off the papyrus. Strong ink means about 0.71 of full scale.
-- **Surface:** `x.tif`, `y.tif` and `z.tif` covering the same area in the same orientation. Missing points are 0 or less. The surface grid can be coarser than the ink map, as long as height divided by width agrees within 1%.
+- **Prediction:** one flat TIFF or `.npy` file, rows by columns, higher means more ink. Use uint8 (0 to 255), uint16 (0 to 65535) or decimal values from 0 to 1. In a `.npy` file, NaN means off the papyrus. Strong ink starts at 145/204 of full scale (about 0.71). TIFF and NPY use the same precision for finite probabilities through float64. Near the cutoff the program checks the stored values exactly. Quantizing a map to integer gray levels can still change a result.
+- **Surface:** `x.tif`, `y.tif` and `z.tif` covering the same area in the same orientation. Any zero or negative component means a missing vertex. If your reader allows a zero coordinate on the sheet, verify its convention before using this mode. A NaN or infinity in XYZ stops the run. The grid can be coarser than the map if their proportions agree within 1%.
+- **Optional `mask.tif` in the surface folder:** supply one finite 2D image with exactly the XYZ grid dimensions. Positive pixels permit a vertex. Zero or negative pixels exclude it. A mask cannot restore a missing vertex. Second Look refuses incompatible masks instead of resizing them. Selection, area and both sides exclude those gaps, including missing front predictions. A missing reverse value only affects the comparison.
+- **Area and ranking.** A pooled block needs a usable majority. Only usable pixels enter its average. The share divides the usable source pixels in strong blocks by all usable source pixels inside the scoring margin. Exactly one quarter is allowed. A single supported strong pixel is enough for eligibility even when the displayed share is zero. The default ranks by exact share. For rectangles, overlapping ties favor the smaller x then y. Surviving ties are listed by larger x then y as in the default list. The area budget counts all usable papyrus in the window, including the margin. Selection uses supported pixel counts and the input pixel size. Equality fits. Displayed areas can round up or down, so their sum can fall on either side of the limit.
+- **Boundary convention.** Empty cells in a window exclude a 1 mm rim. With no empty cells, the original rule uses a substitute boundary just above the sheet's upper-left corner. This keeps the original gap-free control and avoids counting a second artificial margin when there is a real gap. Even a distant empty cell inside the window therefore lets that corner contribute. A gap outside the window never does. The JSON records this convention as `corner_rule` set to `gap_free_windows_only`.
+- **Surface counts in version 3.** Every surface JSON suggestion includes `usable_interior_px` and `strong_interior_px`. The latter counts usable pixels of the original prediction in strong interior blocks. Earlier versions counted reduced pixels. `strong_interior_mm2` uses the supplied pixel size. On one surface, `--views` compares exact counts before rounding the displayed area.
+- **Close views.** Magenta marks excluded source pixels (a missing prediction, a missing vertex or a mask exclusion). The orange outline surrounds the suggested window. Grayscale shows the original prediction, including weak values and the margin around gaps.
+- **Navigation:** `scroll_xyz_status` in JSON is `unverified` for a window center or `withheld` when there is no usable position. The central prediction pixel must have a value, a supported averaging block and a usable grid vertex. On an even axis the higher central index is used. The program never searches across a gap. A valid center can sit on blank papyrus. Inspect the entire window to see where the signal lies.
 - **`--um`:** the size of one prediction pixel in microns. The printed width and height in mm should match your surface.
 - **Refused with a clear message:** several layers or channels, a black-and-white mask, whether saved as whole numbers or decimals (a map that is zero everywhere is accepted as quiet), decimals outside 0 to 1, NaN in a TIFF, signed numbers, or a different shape from the surface. Second Look never guesses a scale.
 
@@ -348,9 +358,9 @@ Check these before you go on:
 - **Same size.** `maps.reverse` must show the same `pixel_um`, `shape_yx` and `origin_px`.
 - **Same area.** The region should print as `None` and the starting points as `[0, 0]`. That is needed but not enough: when ink-sdk renders the layers itself, it can also crop the empty edges. The last line shows that crop as `canvas_rect`, with its starting corner and size. If it leaves out any part of the surface folder's full grid, or if it is missing, do not assume the two line up.
 - **Same way round.** The surface folder must be the one ink-sdk read. In the last line, `traspuesta` (rows and columns swapped), `filas_invertidas` (rows reversed) and `columnas_invertidas` (columns reversed) must all be `False`. If the last line is `None None`, the layers were rendered separately, so look for the same fields in the render's own `RENDER_RECEIPT.json`.
-- **One landmark.** After the run, check that the printed width and height in mm match your surface, and that a hole or torn edge sits where you expect.
+- **Check alignment.** Compare the printed dimensions with the surface and check several widely separated landmarks against the render.
 
-**If the map was cropped or turned, stop.** Second Look checks only that the proportions agree within 1%. It cannot tell where a cropped map sits or whether it was turned, so its coordinates could be wrong without a warning. Use a map and a surface folder that cover the same area the same way round.
+**If the map was cropped or turned, stop.** Second Look rejects conflicting TIFF orientation tags and checks proportions. Neither check establishes alignment. It assumes the map spans the full grid, with each pixel center assigned to the corresponding grid cell. A shifted crop or an unrecorded turn can still put the window in the wrong place. Use a map and a surface folder that cover the same area the same way round.
 
 **Then give Second Look the pair,** with your own number in place of `PIXEL_UM`:
 
@@ -377,18 +387,23 @@ python second_look.py surface --prediction prediction.tif --other-side reverse.t
 ```
 
 - `--other-side` must pass the same checks as `--prediction` and have exactly the same number of rows and columns.
-- Second Look compares only the pixels that hold a value on both maps. At least half the valid front pixels must have reverse coverage for each comparison, including the whole map. The `comparable` column shows this fraction for a place. Missing reverse coverage gives a blank `other` value. Zero means a measured quiet reverse side.
+- Second Look compares only the pixels that hold a value on both maps. At least half the valid front pixels must have reverse coverage for each comparison, including the whole map. The `comparable` column shows this fraction for a place. Missing reverse coverage gives a blank `other` value. A displayed zero can hide a small positive score. In the JSON, check `here_strong_px` and `other_strong_px` for each place and in the whole-map summary. They count strong source pixels on the same `shared_px` support. Zero strong pixels means a measured zero. Both counts are null if the comparison is unavailable. Side warnings compare counts before rounding.
 - When comparable, `here` and `other` use identical support. A warning appears above 40% of the front score. The front-only `share` still drives the default order. For an unavailable comparison, `here` retains the front share.
 - `--other-side` adds a check only. It never changes the places or their order.
 - The included tests use generated maps. They show that the comparison follows its rules, not how well the warning works on a real scan.
 
-Matching dimensions cannot rule out a flipped, rotated, shifted or cropped and padded map. Use the map made for this exact surface and verify a landmark first. There is no normal list or scrambled check in this mode, and no side check unless you pass `--other-side`. On PHerc. 306B, the first suggested place missed the location benchmark ([details](#pherc-306b-a-miss-in-surface-mode)).
+Matching dimensions cannot rule out a flipped, rotated, shifted or cropped and padded map. Use the map made for this exact surface and verify several widely separated landmarks first. There is no normal list or scrambled check in this mode, and no side check unless you pass `--other-side`. On PHerc. 306B, the first suggested place missed the location benchmark ([details](#pherc-306b-a-miss-in-surface-mode)).
 
 ## Check it yourself
 
 ```sh
 python test_second_look.py
 python test_inputs.py
+python test_surface_locations.py
+python test_surface_support.py
+python test_surface_cutoffs.py
+python test_surface_limits.py
+python test_default_rows.py
 HERCULEX=/path/to/herculex python test_second_look.py       # also compares with HerculeX's own list
 ```
 
@@ -442,4 +457,4 @@ Different material here has different terms:
 
 Citations and full notices: [THIRD-PARTY.md](THIRD-PARTY.md).
 
-[Changes in v0.1.1 and earlier versions](CHANGELOG.md)
+[Changes in v0.2.0 and earlier versions](CHANGELOG.md)
